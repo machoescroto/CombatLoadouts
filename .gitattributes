@@ -1,0 +1,17 @@
+# Normalize text files to LF in the repository and in the working tree.
+# Safe for RimWorld XML/C#/Markdown and makes the repo portable to Linux later.
+* text=auto eol=lf
+
+# Binary assets must never be line-ending converted
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.dds binary
+*.psd binary
+*.tga binary
+*.ogg binary
+*.wav binary
+*.dll binary
+*.pdb binary
+*.zip binary
+*.7z binary
