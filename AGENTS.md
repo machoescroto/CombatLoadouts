@@ -17,6 +17,9 @@ This folder is the working area for creating RimWorld mods (XML defs + C# + Harm
 | `Research Resources/CoreXML 1.0.html` | Core game XML reference (def schema/fields). Search it for def names and field shapes. |
 | `Research Resources/Harmony.wiki/` | Clone of `github.com/pardeike/Harmony.wiki` — Harmony patching docs (`Patching.md`, `Execution-Flow.md`, `Bootstrapping.md`, annotations, utilities). |
 | `Research Resources/ExampleMod-VanillaRacesExpanded-Sanguophage/` | Real mod **with full C# source** (1.6, net472). Best structural reference: csproj layout, Harmony bootstrap/patches, JobDrivers, comps, DefOfs, XML defs and patches. **Study only — do not copy code.** Read its `EXAMPLE-NOTES.md` first for caveats. |
+| `Research Resources/CombatExtended-NOTES.md` | **Read before touching anything combat-related.** How CE compatibility works, version status, the auto-patchers, public C# API, how to ship our own gated compat patch. |
+| `Research Resources/CombatExtended.wiki/` | Official CE `Compatibility-Patch-Guide.md` (templates for apparel/melee/ranged/turret/pawn/ammo) and `API-Reference.md` (`BlockerRegistry`). |
+| `Research Resources/CombatExtended-1.7-Test/` | Sparse clone of CE's `1.7-Test` branch: **767 real `ModPatches/`** to copy shapes from, plus `Source/CombatExtended/Compatibility/`. CE is CC BY-NC-SA — study, don't copy code. |
 
 Rules for these:
 
@@ -24,6 +27,9 @@ Rules for these:
   "clean up" its contents, and do not commit inside `Harmony.wiki` (it is a separate
   git repository).
 - If `Harmony.wiki` needs refreshing: `git -C "Research Resources/Harmony.wiki" pull`.
+- `Research Resources/CombatExtended.wiki` and `Research Resources/CombatExtended-1.7-Test`
+  are clones of CE's wiki and of the `1.7-Test` branch (sparse: `ModPatches/` +
+  `Source/CombatExtended/Compatibility/`). Refresh with `git -C <path> pull`.
 
 ## Decompiled game source (primary API reference)
 
@@ -57,9 +63,10 @@ git config --local user.email "opencode@example.com"
 - No remote is configured yet. When adding one, do not use credentials of the repo owner's
   personal accounts without asking.
 - Commit style: short imperative subject line (`Add sanguophage gene defs`), no emoji.
-- `.gitignore` intentionally excludes `Research Resources/Harmony.wiki/` and
-  `Research Resources/ExampleMod-*/` — third-party material, kept locally for study only.
-  If one is missing after a fresh clone, re-clone/re-download it per this file.
+- `.gitignore` intentionally excludes `Research Resources/Harmony.wiki/`,
+  `Research Resources/ExampleMod-*/`, `Research Resources/CombatExtended.wiki/` and
+  `Research Resources/CombatExtended-1.7-Test/` — third-party material, kept locally for
+  study only. If one is missing after a fresh clone, re-clone/re-download it per this file.
 - Build artifacts (`bin/`, `obj/`) and the decompiled game tree are never committed.
 
 ## Environment facts (do not re-discover)
