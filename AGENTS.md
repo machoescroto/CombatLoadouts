@@ -9,8 +9,9 @@ This folder is the working area for creating RimWorld mods (XML defs + C# + Harm
    what is missing, and verification commands. Keep it up to date when tooling changes.
 2. **`Research Resources/`** — reference material. Consult it before searching the web
    or guessing an API/def format.
-3. **`DESIGN-CombatKit.md`** — the current mod concept (combat-kit armory swap), key
-   discovery (vanilla outfit stands), CE integration plan and milestones.
+3. **`DESIGN-CombatKit.md`** — the current mod concept (combat-kit armory swap), why the
+   vanilla outfit stand is insufficient, the custom stand/job design, CE integration plan
+   and milestones.
 4. **`PLAN.md`** — the phased implementation checklist. Check items off as work lands;
    update open decisions (section 3) before starting a phase.
 
@@ -76,6 +77,9 @@ git config --local user.email "opencode@example.com"
 ## Environment facts (do not re-discover)
 
 - Target game: **RimWorld 1.7.5028 (Waylith engine)**, runtime **.NET 10**.
+- 1.7 local mods live at `C:\Program Files (x86)\Steam\steamapps\common\RimWorld\Mods`
+  (game root, created by the game), **not** in the LocalLow save folder. The folder is
+  writable for this user, so a source junction can be placed there without elevation.
 - New mods target **`net10.0`** and reference the game DLLs directly:
   - `C:\Program Files (x86)\Steam\steamapps\common\RimWorld\Assembly-CSharp.dll`
   - `...\RimWorld.dll`
@@ -91,7 +95,9 @@ git config --local user.email "opencode@example.com"
   ```
 - Verify API names against the 1.7 assemblies instead of assuming a 1.6 signature still
   exists. Compile early (`dotnet build`) to catch API drift.
-- Runtime behavior is verified via `%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Player.log`.
+- Runtime behavior is verified via
+  `%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Logs\Player.log`
+  (1.7 moved the log into the `Logs` subfolder).
 - Do not ship game DLLs or `0Harmony.dll` inside a mod; declare Harmony as a dependency.
 
 ## Working conventions

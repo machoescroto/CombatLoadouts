@@ -1,11 +1,12 @@
 # Combat Kit — build plan
 
-Target: **RimWorld 1.7.5028**, vanilla first. Combat Extended integration is **deferred**
-until CE ships a working 1.7 build.
+Target: **RimWorld 1.7.5028**, vanilla first (Core + Harmony; no DLC required). Combat
+Extended integration is **deferred** until CE ships a working 1.7 build.
 
-Concept: per-pawn combat kit stored on a vanilla **outfit stand**; one toggle swaps the
-pawn into armor + weapon for a raid and back into work clothes afterwards. Full rationale
-and CE research: `DESIGN-CombatKit.md`, `Research Resources/CombatExtended-NOTES.md`.
+Concept: per-pawn combat kit stored on a **custom combat-kit stand**; one toggle swaps the
+pawn into armor + weapon(s) for a raid and back into work clothes afterwards. Full rationale
+and the vanilla-stand limits: `DESIGN-CombatKit.md`. CE research:
+`Research Resources/CombatExtended-NOTES.md`.
 
 ---
 
@@ -16,28 +17,39 @@ and CE research: `DESIGN-CombatKit.md`, `Research Resources/CombatExtended-NOTES
 | Game | 1.7.5028 rev893 installed, .NET 10, Odyssey present |
 | Tooling | .NET SDK 10.0.404, ilspycmd 11.2.0, git 2.56.1 |
 | Decompile | `C:\Users\felip\dev\rimworld-decompiled` (read-only reference) |
-| Workspace | `...\RimWorld Modding`, git `main`, clean, 5 commits |
+| Workspace | `...\RimWorld Modding`, git `main`, clean |
 | Docs | `AGENTS.md`, `DEPENDENCIES.md`, `DESIGN-CombatKit.md`, CE notes |
 | Mod project | **not created** |
-| Local mods folder | **does not exist** |
-| Dev mode | **off** |
-| Last played | 1.6.4871 (stale `ModsConfig.xml`, 221 mods) |
-| CE | 1.6 only in mod list; no 1.7 release → out of scope now |
+| Local mods folder | **exists** at `<game root>\Mods` (1.7 path), empty, writable |
+| Dev mode | **on** (`Prefs.xml` → `<devMode>True</devMode>`), `logVerbose` off |
+| Last played | 1.7.5028; active profile is 103 mods, no CE |
+| CE | 1.6 install only; not active; no 1.7 release → out of scope now |
+
+**1.7 path change:** local mods live in `C:\Program Files (x86)\Steam\steamapps\common\RimWorld\Mods`,
+not in the LocalLow save folder. `GenFilePaths.ModsFolderPath` calls
+`GetOrCreateModsFolder("Mods")`, which resolves to the game root and creates the folder.
+Runtime logs are in `...\RimWorld by Ludeon Studios\Logs\Player.log`.
 
 ---
 
 ## 1. Review findings / corrections
 
 - [x] Concept validated against vanilla 1.7: `Building_OutfitStand` +
-  `JobDriver_UseOutfitStand` already perform the symmetric apparel+weapon swap.
+  `JobDriver_UseOutfitStand` already perform a symmetric apparel+weapon swap.
+- [x] **Vanilla stand is not sufficient.** In-game testing shows it behaves as clothing
+  **or** weapon storage, not a combined kit. Code confirms one outfit max
+  (`HasRoomForApparelOfDef`), one weapon max (`holdingWeaponCached`), default filter blocks
+  weapons, no ammo, no assignment, and a hardcoded private swap job.
+- [x] **Decision: build a custom stand** + custom swap job; use vanilla only as behavioral
+  reference. See `DESIGN-CombatKit.md`.
 - [x] CE conflict analysis done; integration recipe documented (deferred).
 - [x] **Corrected a wrong assumption:** 1.7 has **no `About/Manifest.xml`**. Verified there
   is no Manifest parser in `Verse.ModMetaData` and no such file in the game folder.
-  `AGENTS.md` and `DEPENDENCIES.md` were fixed.
-- [x] Confirmed there is no CE 1.7 release; `1.7-Test` is WIP and its humanlike inventory
-  wiring is incomplete.
-- [ ] The user's `ModsConfig.xml` is a 1.6 list with 221 mods and Prepatcher; it must not
-  be used to test a 1.7 mod. Create a clean 1.7 dev profile.
+- [x] **Corrected the Mods/log paths for 1.7.** Local mods are under the game root; logs are
+  under `Logs\Player.log`. `AGENTS.md` and `DEPENDENCIES.md` updated.
+- [x] Confirmed there is no CE 1.7 release; the installed CE copy is 1.6-only and inactive.
+- [ ] The current profile has 103 mods. It must not be the test baseline; create a clean
+  1.7 dev profile (Core + DLCs + Harmony) for mod testing.
 
 ---
 
@@ -46,33 +58,39 @@ and CE research: `DESIGN-CombatKit.md`, `Research Resources/CombatExtended-NOTES
 - Mod files live in `C:\Users\felip\OneDrive\Área de Trabalho\RimWorld Modding\<ModName>\`.
 - Decompiled game and build artifacts stay outside that folder.
 - Single-version 1.7 mod: flat layout, no `LoadFolders.xml`.
-- Use **vanilla outfit stands** as the gear container; do not rebuild the swap system.
-- Do **not** add continuous job givers; only order the vanilla `UseOutfitStand` job.
+- **Ship our own `Building_CombatKitStand` and `JobDriver_SwapCombatKit`.** Do not use
+  `Building_OutfitStand` as the core container and do not patch its private swap method.
+- No DLC requirement: the stand works in Core + Harmony (Odyssey remains compatible but is
+  not needed).
+- Do **not** add continuous job givers; only order one-shot swap jobs.
+- Do not copy decompiled Ludeon code or CE code into the mod; reimplement behavior.
 - CE is a soft, later integration; never a hard dependency.
 - Git identity stays `Opencode <opencode@example.com>`.
 
 ---
 
-## 3. Open decisions (block Phase 2)
+## 3. Open decisions (block Phase 2/3)
 
 | # | Decision | Options | Recommendation |
 |---|---|---|---|
 | D1 | Mod name + packageId | e.g. `Combat Kit` / `felip.CombatKit` | pick before scaffolding; packageId is painful to change |
-| D2 | Odyssey requirement | require Odyssey, or ship own rack fallback | **require Odyssey for v1**; fallback later |
-| D3 | Swap strictness | layer-conflict swap (vanilla) vs strict strip | vanilla swap for M1; strict strip as an option in M3 |
-| D4 | Stand ownership | one pawn per stand vs shared stands | one pawn per stand for M1 |
-| D5 | Draft behaviour | arm while drafted vs auto-undraft/re-draft | no auto-draft; setting in M2 |
-| D6 | Language | English only vs English + Portuguese | English only first; keys externalised |
+| D2 | Stand footprint + model | 1×1 with virtual slots vs 1×2 locker vs 2×1 bench | **1×2 locker** for readable art and 2 weapons + ammo; finalize before art |
+| D3 | Storage model | free filtered container vs explicit typed slots | **filtered `ThingOwner` with hard caps** (simpler, storage-tab friendly); typed slots only if UI demands it |
+| D4 | Swap strictness | layer-conflict swap vs strict strip | conflict swap default; strict strip as an option |
+| D5 | Stand ownership | one pawn per stand vs shared stands | one pawn per stand for M1 |
+| D6 | Draft behaviour | arm while drafted vs auto-undraft/re-draft | no auto-draft; setting later |
+| D7 | Second weapon meaning | backup on stand vs CE inventory vs sidearm slot | v1: stays on stand until manually equipped; revisit with CE |
+| D8 | Language | English only vs English + Portuguese | English only first; keys externalised |
 
 ---
 
 ## 4. Phase 0 — Workspace hygiene
 
-- [ ] Create `%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Mods`.
-- [ ] Turn on **Dev Mode** (Options → Dev mode) and `logVerbose` if useful.
-- [ ] Create a clean 1.7 test profile: only Core + DLCs + Harmony. Do not load the 221-mod
-      1.6 list (Prepatcher is a known 1.7 exception).
-- [ ] Confirm the game launches 1.7 once and `Player.log` is clean before adding our mod.
+- [x] Local mods folder exists at `<game root>\Mods`; created by the game on launch.
+- [x] Dev Mode is on.
+- [ ] Create a clean 1.7 test profile: Core + DLCs + Harmony. Keep the 103-mod profile for
+      normal play; do not use it to diagnose this mod.
+- [ ] Confirm the game launches 1.7 once and `Logs\Player.log` is clean before adding our mod.
 - [ ] Decide D1 (name/packageId) and create the mod folder.
 
 **Exit:** game runs 1.7 vanilla, dev mode on, empty local Mods folder exists.
@@ -89,14 +107,19 @@ and CE research: `DESIGN-CombatKit.md`, `Research Resources/CombatExtended-NOTES
 │  ├─ About.xml
 │  └─ Preview.png            (later; placeholder ok)
 ├─ Assemblies\               (build output, gitignored)
-├─ Defs\                     (MainButtonDef in Phase 3)
+├─ Defs\
+│  └─ ThingDefs_Buildings\
+│     └─ Building_CombatKitStand.xml
 ├─ Languages\English\Keyed\
 │  └─ <ModName>.xml
 ├─ Source\
 │  ├─ <ModName>.csproj
 │  ├─ <ModName>Mod.cs        (Mod subclass + Harmony bootstrap)
+│  ├─ Building_CombatKitStand.cs
+│  ├─ JobDriver_SwapCombatKit.cs
 │  └─ ...
-├─ Textures\UI\Commands\     (gizmo icons; reuse vanilla until custom)
+├─ Textures\Things\Building\CombatKitStand\
+│  └─ placeholder.png
 └─ .gitignore                (repo-level one already covers bin/obj)
 ```
 
@@ -105,23 +128,24 @@ and CE research: `DESIGN-CombatKit.md`, `Research Resources/CombatExtended-NOTES
 - [ ] `About/About.xml`:
   - `name`, `author`, `packageId` (D1), `supportedVersions` → `1.7`,
     `description`, `modIconPath`, `modDependencies` → `brrainz.harmony`.
-  - No `Manifest.xml`, no `LoadFolders.xml`.
+  - No `Manifest.xml`, no `LoadFolders.xml`, no Odyssey dependency.
 - [ ] `<ModName>.csproj` (SDK style):
   - `net10.0`, `AssemblyName` = mod name, `LangVersion` latest, nullable off.
   - References with `Private=false`:
     - `Assembly-CSharp.dll`, `RimWorld.dll`, `UnityStubs.dll` from the game root,
     - `0Harmony.dll` from the 1.7 workshop Harmony folder.
   - Post-build copy `$(TargetPath)` → `..\Assemblies\`.
-  - `bin/obj` stay gitignored; no need to redirect now that OneDrive is uninstalled.
+  - `bin/obj` stay gitignored.
 - [ ] Harmony bootstrap: `[StaticConstructorOnStartup]` → `new Harmony("<packageId>")` +
   `PatchAll()`; log a version line.
-- [ ] Junction the game to the source folder:
+- [ ] Junction the game to the source folder (1.7 path):
   ```powershell
   New-Item -ItemType Junction `
-    -Path "$env:USERPROFILE\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Mods\<ModName>" `
+    -Path "C:\Program Files (x86)\Steam\steamapps\common\RimWorld\Mods\<ModName>" `
     -Target "C:\Users\felip\OneDrive\Área de Trabalho\RimWorld Modding\<ModName>"
   ```
-- [ ] Build (`dotnet build`), launch 1.7, enable the mod, check `Player.log`.
+  Game root\Mods is writable for this user; no elevation needed as of today.
+- [ ] Build (`dotnet build`), launch 1.7, enable the mod, check `Logs\Player.log`.
 - [ ] Commit scaffold.
 
 **Exit:** mod appears in the mod list, loads with no errors, Harmony init line in the log.
@@ -133,99 +157,127 @@ and CE research: `DESIGN-CombatKit.md`, `Research Resources/CombatExtended-NOTES
 
 ---
 
-## 6. Phase 2 — M1: core vanilla automation
+## 6. Phase 2 — M1: the custom stand exists
 
-Goal: assign pawn ↔ stand, swap both ways, survive save/load, alert when broken.
-**No CE code in this phase.**
+Goal: a buildable, haulable container that can hold a full kit, saves/loads, and minifies.
+**No swap job and no CE code in this phase.**
 
-### Data
+### Def + building
+
+- [ ] `Building_CombatKitStand : Building` (new class, not a subclass of
+  `Building_OutfitStand`).
+  - `ThingOwner<Thing> holder` for contents, deep-saved.
+  - `StorageSettings settings` + `fixedStorageSettings` allowing Apparel + Weapons (ammo
+    added only by the CE patch later).
+  - Implement `IThingHolder`, `IStoreSettingsParent`, `IHaulDestination`, `IHaulSource`,
+    `IApparelSource`, `ISearchableContents`.
+  - `Accepts(Thing)`: one complete outfit (mutually wearable), up to two weapons, no
+    duplicate weapon-in-slot; reject everything else.
+  - `Notify_ItemAdded` / `Notify_ItemRemoved` refresh cached state and CE bulk if present.
+- [ ] XML def `Building_CombatKitStand`: stuff-built, 1×2 (D2), 60 stuff,
+  `WorkToBuild 500`, research `ComplexFurniture`, `designationCategory Furniture`,
+  `uiOrder 2050`.
+- [ ] Placeholder texture under `Textures\Things\Building\CombatKitStand\` (simple PNG).
+- [ ] Contents tab: reuse `ITab_ContentsBase` shape with a custom `ITab_ContentsCombatKitStand`
+  (vanilla one casts to `Building_OutfitStand` and will not work).
+- [ ] `GetInspectString` shows assigned pawn + contents summary.
+- [ ] `DeSpawn`/`Destroy`/minify: drop contents like the vanilla stand; never lose items.
+
+### Assignment plumbing (data only)
 
 - [ ] `KitState` enum: `Disarmed`, `Arming`, `Armed`, `Disarming`, `Broken`.
 - [ ] `CombatKitManager : GameComponent`
-  - `Dictionary<Pawn, Building_OutfitStand> assignments`
+  - `Dictionary<Pawn, Building_CombatKitStand> assignments`
   - `Dictionary<Pawn, KitState> states`
-  - `ExposeData` with `Scribe_Collections` (reference/reference + enum as byte).
-  - Validation pass on load and every ~250 ticks: null/destroyed pawn or stand → `Broken`,
-    clear or keep assignment for the alert.
-  - Enforce one pawn per stand and one stand per pawn.
+  - `ExposeData` with `Scribe_Collections` (references + enum as byte).
+  - Validation pass on load and every ~250 ticks; enforce one stand per pawn and one pawn
+    per stand.
+
+### M1 acceptance
+
+- [ ] Build the stand, haul in armor + two weapons, contents persist through save/load.
+- [ ] Three outfits cannot be stored (second conflicting outfit is rejected).
+- [ ] Minify/reinstall keeps contents; destroying drops them.
+- [ ] No errors in `Logs\Player.log`.
+
+---
+
+## 7. Phase 3 — M2: single-pawn swap job
+
+Goal: assign one pawn, swap both ways, survive save/load, alert when broken.
 
 ### Assignment UI
 
-- [ ] Postfix `Building_OutfitStand.GetGizmos`: "Assign colonist…" opens a dialog listing
-  free, capable colonists; "Unassign" when set.
-- [ ] Postfix `Pawn.GetGizmos`: "Combat kit: <stand>" / "Assign combat kit…" (list of free
-  stands on the same map).
-- [ ] Postfix `Building_OutfitStand.GetInspectString` (or the gizmo label) showing the
-  assigned pawn — optional but useful.
-- [ ] Prevent assigning a stand to a pawn that cannot wear/wield (violent incapacity,
-  no manipulation) with a clear message.
+- [ ] Stand gizmo: "Assign colonist…" opens a dialog listing free, capable colonists;
+  "Unassign" when set.
+- [ ] Pawn gizmo: "Combat kit: <stand>" / "Assign combat kit…" (free stands on the same map).
+- [ ] Reject pawns that cannot wear/wield (violent incapacity, no manipulation) with a clear
+  message.
+- [ ] Prevent assigning a stand that is destroyed, forbidden or unreachable.
 
-### Swap
+### Swap job
 
-- [ ] Validation helper: stand spawned, same map, not forbidden, reachable
-  (`pawn.CanReach(stand, PathEndMode.InteractionCell, Danger.Deadly)`), has at least one
-  wearable/equippable item, pawn not downed.
-- [ ] Order: `pawn.jobs.TryTakeOrderedJob(JobMaker.MakeJob(JobDefOf.UseOutfitStand, stand),
-  JobTag.Misc)` with forced/queued semantics as appropriate.
-- [ ] Postfix `JobDriver_UseOutfitStand.DoTransfer` (private method; Harmony can patch it)
-  to flip the state to `Armed`/`Disarmed` on completion.
-- [ ] If the job ends without `DoTransfer` (interrupted, path fail), revert state and
-  alert/message.
+- [ ] `JobDriver_SwapCombatKit` (new; modeled on the vanilla behavior, not copied):
+  - `Notify_Starting` computes kit apparel wearable by the pawn and conflicting worn apparel.
+  - Toils: goto stand → equip delay → transfer.
+  - Transfer removes conflicting worn apparel, wears kit apparel, forces kit apparel, equips
+    the primary weapon, stores the old weapon and removed apparel on the stand.
+  - Overflow: drop beside the stand and emit a message/alert.
+- [ ] `pawn.jobs.TryTakeOrderedJob(JobMaker.MakeJob(DefOf.SwapCombatKit, stand), JobTag.Misc)`.
+- [ ] On completion, flip `Arming → Armed` / `Disarming → Disarmed`.
+- [ ] On job end without transfer (interrupt, path fail), revert state and alert.
 - [ ] Second press while `Arming`/`Disarming` is ignored.
+- [ ] Clear `forced` on apparel returned to the stand (fix the vanilla leak in our code).
 
 ### Alerts
 
 - [ ] `Alert_CombatKitNotReady : Alert` — assigned pawn has no valid stand, stand is empty,
-  destroyed, unpowered? (no), unreachable, or the state is `Broken`.
+  destroyed, unreachable, state `Broken`, or a kit item cannot be worn/wielded.
 - [ ] Clicking the alert jumps to the first problem pawn/stand.
 
-### M1 acceptance
+### M2 acceptance
 
-- [ ] 3 pawns ↔ 3 stands; swap each; armor + weapon move; swap back; clothes return.
-- [ ] Save → load → assignments and states intact.
-- [ ] Destroy a stand → alert appears; reassigning works.
-- [ ] Pawn dies / leaves map → no null-refs, assignment cleaned.
-- [ ] No errors in `Player.log`.
+- [ ] One pawn ↔ one stand; swap; armor + weapon move; swap back; clothes return.
+- [ ] Save → load mid-armed → state and contents intact.
+- [ ] Interrupted swap recovers to the previous state.
+- [ ] Destroy the stand → alert appears; reassigning works.
+- [ ] No errors in `Logs\Player.log`.
 
 ---
 
-## 7. Phase 3 — M2: colony controls
+## 8. Phase 4 — M3: colony controls + robustness
 
 - [ ] `MainButtonDef` + `MainTabWindow_CombatKit`:
   - list assignments with state, distance, stand status;
   - buttons: **Arm all**, **Disarm all**, **Swap selected**, **Reassign**.
 - [ ] Hotkey via `MainButtonDef.hotKey` (`KeyBindingDef`).
 - [ ] Per-stand gizmo: "Swap assigned pawn".
-- [ ] Auto-label stands (`"Kit: <pawn>"`) when assigned, restore on unassign (optional).
-- [ ] Setting: auto-undraft → swap → re-draft (D5), default off.
-- [ ] Handle pawns on caravans / other maps: skip with a clear status, never order jobs
-  across maps.
+- [ ] Auto-label stands (`"Kit: <pawn>"`) when assigned, restore on unassign.
+- [ ] Setting: auto-undraft → swap → re-draft (D6), default off.
+- [ ] Handle pawns on caravans / other maps: skip with a clear status, never order jobs across
+  maps.
+- [ ] Pawn death, downed, captured, caravan, map change; stand destroyed/minified/forbidden/
+  on fire.
+- [ ] `Resync` gizmo + inference from stand contents when the player edits the stand manually.
 
 **Exit:** one click arms/disarms the whole colony; hotkey works; no cross-map errors.
 
 ---
 
-## 8. Phase 4 — M3: robustness and polish
+## 9. Phase 5 — M4: power features and polish
 
-- [ ] Fix vanilla forced-apparel leak: `SetForced(apparel, false)` for items returned to
-  the stand (the vanilla job only forces, never unforces).
-- [ ] Strict-strip option (D3): after the swap, move remaining non-kit apparel to the
-  stand if it fits, else leave it and warn.
-- [ ] Empty/partial stand handling: allow a kit with only armor or only a weapon; alert
-  only on missing pieces the player expected.
-- [ ] Multi-pawn shared stands (D4) if desired.
-- [ ] Second stand support for sidearm/melee/shield.
-- [ ] Stand destroyed/minified/forbidden/on fire handling.
-- [ ] Pawn death, downed, captured, caravan, map change.
-- [ ] "State out of sync" recovery (player manually used the stand): a `Resync` gizmo and
-  an inference check from stand contents.
+- [ ] Strict-strip option (D4): after the swap, move remaining non-kit apparel to the stand if
+  it fits, else leave it and warn.
+- [ ] Second weapon / sidearm semantics (D7) and shield handling.
+- [ ] Empty/partial stand handling: allow a kit with only armor or only a weapon; alert only on
+  missing pieces the player expected.
+- [ ] Multi-pawn shared stands (D5) if desired.
+- [ ] Custom art (stand + gizmo icons), `Preview.png`.
 - [ ] Localization: move all strings to `Languages/English/Keyed/<ModName>.xml`.
-- [ ] Custom gizmo icons under `Textures/UI/Commands/`.
-- [ ] `Preview.png`.
 
 ---
 
-## 9. Phase 5 — CE integration (deferred; blocked on CE 1.7)
+## 10. Phase 6 — CE integration (deferred; blocked on CE 1.7)
 
 Do not start until CE has a working 1.7 build (release or a locally built `1.7-Test`).
 
@@ -234,6 +286,8 @@ Do not start until CE has a working 1.7 build (release or a locally built `1.7-T
   `ModLister.GetActiveModWithIdentifier("CETeam.CombatExtended", ignorePostfix: true)`.
 - [ ] Decide reference strategy: compile-time ref with every CE touch guarded, or a
   reflection bridge. Start with guarded compile-time; fall back to reflection if load fails.
+- [ ] Add the ammo category to the stand filter through a gated patch
+  (`PatchOperationFindMod` / `IfModActive`), never in the core def.
 - [ ] On arm:
   - save `Loadout previous = pawn.GetLoadout()`;
   - build a per-pawn combat loadout: weapon slot + `adHoc = true`, `adHocMags`,
@@ -242,11 +296,11 @@ Do not start until CE has a working 1.7 build (release or a locally built `1.7-T
 - [ ] On disarm: restore `previous`.
 - [ ] Verify CE fetches ammo for the equipped weapon; add an alert if no reachable ammo
   stockpile.
-- [ ] Verify bulk/weight refresh after the stand swap (`CompInventory` / `UpdateInventory`).
+- [ ] Verify bulk/weight refresh after the swap (`CompInventory` / `UpdateInventory`).
 - [ ] Optional: show work vs combat bulk/weight in the UI.
 - [ ] `About.xml`: no CE dependency; add `loadAfter CETeam.CombatExtended` only.
 - [ ] Test with CE active and inactive (same save if possible).
-- [ ] No XML compat patch expected; if one is needed, use
+- [ ] No XML compat patch expected beyond the ammo filter; if one is needed, use
   `Compat/CombatExtended/...` + `IfModActive` per `CombatExtended-NOTES.md`.
 
 **Exit:** arming updates the CE loadout, ammo is fetched, disarming restores the previous
@@ -254,7 +308,7 @@ loadout, no CE errors when CE is absent.
 
 ---
 
-## 10. Phase 6 — Release
+## 11. Phase 7 — Release
 
 - [ ] Final `About.xml` (description, `modIconPath`, `supportedVersions` 1.7).
 - [ ] `Preview.png` (Steam-friendly).
@@ -262,59 +316,65 @@ loadout, no CE errors when CE is absent.
 - [ ] Package zip: `About/`, `Assemblies/`, `Defs/`, `Languages/`, `Textures/` — no
   `Source/`, `bin/`, `obj/`, no game/Harmony DLLs.
 - [ ] Test on a fresh save and on a save created before the mod was added.
-- [ ] README with usage and Odyssey requirement.
+- [ ] README with usage; no DLC requirement.
 - [ ] License/credits (own code; no copied CE or Ludeon code).
 - [ ] Optional Steam Workshop upload.
 
 ---
 
-## 11. Test matrix
+## 12. Test matrix
 
 | # | Scenario | Expected |
 |---|---|---|
-| T1 | Assign 1 pawn, swap, swap back | armor/weapon round-trip |
-| T2 | 5 pawns, arm all, disarm all | all swap, no job spam |
-| T3 | Save/load mid-armed | state preserved, no drift |
-| T4 | Stand destroyed while assigned | alert, no null-ref |
-| T5 | Pawn dies while armed | cleanup, stand re-assignable |
-| T6 | Pawn incapable of violence / no manipulation | assignment blocked with message |
-| T7 | Biocoded / child-only apparel on stand | vanilla skips it; mod reports |
-| T8 | Stand unreachable / forbidden | job not ordered, alert |
-| T9 | Pawn on caravan | skipped, no cross-map job |
-| T10 | Manual stand use (vanilla gizmo) | mod detects/resyncs or warns |
-| T11 | CE active: arm | loadout set, ammo fetched, bulk updated |
-| T12 | CE active: disarm | previous loadout restored |
-| T13 | CE absent | no CE types touched, no errors |
+| T1 | Build stand, haul in armor + 2 weapons | all stored; filter works |
+| T2 | Attempt 3 conflicting outfits | second outfit rejected |
+| T3 | Assign 1 pawn, swap, swap back | armor/weapon round-trip |
+| T4 | 5 pawns, arm all, disarm all | all swap, no job spam |
+| T5 | Save/load mid-armed | state and contents preserved, no drift |
+| T6 | Save/load mid-swap | no stuck `Arming`/`Disarming` |
+| T7 | Stand destroyed while assigned | alert, contents drop, no null-ref |
+| T8 | Pawn dies while armed | cleanup, stand re-assignable |
+| T9 | Pawn incapable of violence / no manipulation | assignment blocked with message |
+| T10 | Biocoded / child-only apparel on stand | job skips it; mod reports |
+| T11 | Stand unreachable / forbidden | job not ordered, alert |
+| T12 | Pawn on caravan / other map | skipped, no cross-map job |
+| T13 | Manual stand use (vanilla storage tab) | mod detects/resyncs or warns |
+| T14 | Minify/reinstall stand | contents intact |
+| T15 | CE active: arm | loadout set, ammo fetched, bulk updated |
+| T16 | CE active: disarm | previous loadout restored |
+| T17 | CE absent | no CE types touched, no errors |
 
 ---
 
-## 12. Risks
+## 13. Risks
 
-- **Odyssey dependency.** If the DLC is disabled, the mod has nothing to hook. Require it
-  for v1; consider own rack later.
-- **State drift** if the player uses the vanilla stand gizmo directly. Mitigate with
-  resync in M3.
-- **One weapon and one outfit per stand** — sidearms/shields need a second stand.
+- **Custom swap job is the main risk.** Transfers, reservations, interruptions and save/load
+  must all be handled explicitly; there is no vanilla job to fall back on.
+- **State drift** if the player edits the stand manually. Mitigate with resync (Phase 4).
+- **Two weapons + ammo** — the pawn still has one equipment slot; define what the extras mean.
+- **Art and footprint** — decide D2 before building textures.
 - **1.7 API drift** — compile early; verify every vanilla member against the decompile.
 - **CE 1.7 unknown** — its loadout API may change; keep CE code isolated behind one bridge
   class.
-- **Mod list** — the old 221-mod 1.6 profile must not be used for testing.
+- **Mod list** — use a clean dev profile, not the 103-mod normal profile.
+- **Licence** — do not paste decompiled Ludeon or CE code; write original implementations.
 
 ---
 
-## 13. Out of scope (do not build)
+## 14. Out of scope (do not build)
 
 - A new loadout/tag/inventory system.
 - Custom job givers that continuously move items.
-- Reimplementing the outfit-stand swap.
+- Patching or sub-classing `Building_OutfitStand` as the core container.
+- Copying vanilla/CE decompiled code.
 - Bundling Harmony or game DLLs.
 - CE compatibility before CE 1.7 exists.
 
 ---
 
-## 14. Definition of done (v1, vanilla)
+## 15. Definition of done (v1, vanilla)
 
-A player can build one outfit stand per colonist, load each with a combat outfit + weapon,
-assign each pawn, press **Arm all** before a raid, and press **Disarm all** afterwards —
-with correct round-trip, save/load safety, clear alerts for broken kits, and no errors in
-`Player.log`.
+A player can build one combat-kit stand per colonist, load each with a combat outfit + weapon,
+assign each pawn, press **Arm all** before a raid, and press **Disarm all** afterwards — with
+correct round-trip, save/load safety, clear alerts for broken kits, and no errors in
+`Logs\Player.log`.

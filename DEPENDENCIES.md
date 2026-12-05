@@ -49,12 +49,16 @@ outside OneDrive at `C:\Users\felip\dev\` — see the decompiled source entry be
 - Why: required for any C# patch (`HarmonyPatch` attributes).
 - Note: a published mod should list Harmony as a dependency/requirement, not ship it.
 
-### ❌ Local mods folder
+### ✅ Local mods folder
 
-- Expected path: `%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Mods`
-- Status: **does not exist yet**
-- Remaining: create it (or let the game create it on first local mod load).
-- Also note: save data for this install lives in the same LocalLow folder (`Saves`, `Config`).
+- Path: `C:\Program Files (x86)\Steam\steamapps\common\RimWorld\Mods`
+- Status: **exists** (created by the game on launch), currently empty, writable by this user.
+- **1.7 path change:** local mods are under the **game root**, not the LocalLow save folder.
+  `Verse.GenFilePaths.ModsFolderPath` calls `GetOrCreateModsFolder("Mods")`, which resolves to
+  `Application.dataPath`'s parent and creates the folder.
+- Save data and config still live in `%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\`
+  (`Saves`, `Config`).
+- Runtime log path in 1.7: `...\RimWorld by Ludeon Studios\Logs\Player.log`.
 
 ---
 
@@ -132,7 +136,7 @@ outside OneDrive at `C:\Users\felip\dev\` — see the decompiled source entry be
 - [x] ilspycmd installed and reading 1.7 assemblies
 - [x] Git installed and configured
 - [x] Harmony 1.7 reference assembly available
-- [ ] Create `...\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Mods`
+- [x] Local mods folder exists (`<game root>\Mods`, created automatically)
 - [x] Dump decompiled `Assembly-CSharp` for searching
 - [ ] Create the mod project (folder layout + `.csproj` + `About/About.xml`)
 - [ ] Enable Dev Mode in-game and confirm a test mod loads
@@ -146,6 +150,7 @@ dotnet --list-sdks
 ilspycmd --version
 git --version
 Get-Content "C:\Program Files (x86)\Steam\steamapps\common\RimWorld\Version.txt"
-Test-Path "$env:USERPROFILE\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Mods"
+Test-Path "C:\Program Files (x86)\Steam\steamapps\common\RimWorld\Mods"
+Test-Path "$env:USERPROFILE\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Logs\Player.log"
 Test-Path "C:\Program Files (x86)\Steam\steamapps\workshop\content\294100\2009463077\1.7\Assemblies\0Harmony.dll"
 ```
