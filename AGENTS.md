@@ -9,6 +9,8 @@ This folder is the working area for creating RimWorld mods (XML defs + C# + Harm
    what is missing, and verification commands. Keep it up to date when tooling changes.
 2. **`Research Resources/`** — reference material. Consult it before searching the web
    or guessing an API/def format.
+3. **`DESIGN-CombatKit.md`** — the current mod concept (combat-kit armory swap), key
+   discovery (vanilla outfit stands), CE integration plan and milestones.
 
 ## Research Resources
 
