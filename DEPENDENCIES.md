@@ -134,7 +134,7 @@ outside OneDrive at `C:\Users\felip\dev\` — see the decompiled source entry be
 - [x] Harmony 1.7 reference assembly available
 - [ ] Create `...\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Mods`
 - [x] Dump decompiled `Assembly-CSharp` for searching
-- [ ] Create the mod project (folder layout + `.csproj` + `About/About.xml` + `About/Manifest.xml`)
+- [ ] Create the mod project (folder layout + `.csproj` + `About/About.xml`)
 - [ ] Enable Dev Mode in-game and confirm a test mod loads
 
 ---

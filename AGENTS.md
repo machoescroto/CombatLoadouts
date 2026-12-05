@@ -11,6 +11,8 @@ This folder is the working area for creating RimWorld mods (XML defs + C# + Harm
    or guessing an API/def format.
 3. **`DESIGN-CombatKit.md`** — the current mod concept (combat-kit armory swap), key
    discovery (vanilla outfit stands), CE integration plan and milestones.
+4. **`PLAN.md`** — the phased implementation checklist. Check items off as work lands;
+   update open decisions (section 3) before starting a phase.
 
 ## Research Resources
 
@@ -94,9 +96,11 @@ git config --local user.email "opencode@example.com"
 
 ## Working conventions
 
-- Mod layout: `About/About.xml`, `About/Manifest.xml` (1.7 field: `targetVersions`),
-  `LoadFolders.xml`, `Defs/`, `Patches/`, `Languages/`, `Textures/`, `Source/`, and
-  built assembly at `<version>/Assemblies/<ModName>.dll`.
-- Provide both `About/About.xml` and `About/Manifest.xml` for 1.7 mods.
+- Mod layout (single-version 1.7 mod; flat, no `LoadFolders.xml` needed):
+  `About/About.xml`, `Defs/`, `Patches/`, `Languages/`, `Textures/`,
+  `Assemblies/<ModName>.dll`, `Source/`.
+- **1.7 still uses only `About/About.xml`.** There is no `About/Manifest.xml`: the game
+  has no Manifest parser (`Verse.ModMetaData`) and ships no such file. Multi-version mods
+  use version folders + `LoadFolders.xml`; ours does not need them.
 - Keep XML and C# in sync: def names referenced from code must match exactly.
 - No editor/IDE is installed; code is written and built via CLI. That is intentional.
