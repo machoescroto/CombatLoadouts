@@ -62,6 +62,9 @@ Runtime logs are in `...\RimWorld by Ludeon Studios\Logs\Player.log`.
   `Building_OutfitStand` as the core container and do not patch its private swap method.
 - No DLC requirement: the stand works in Core + Harmony (Odyssey remains compatible but is
   not needed).
+- **Our stand is separate and additive.** Never replace, hide, patch or subclass the Odyssey
+  `Building_OutfitStand`; both defs coexist and the player chooses. Our def, texture and jobs
+  must never reference Odyssey assets or JobDefs, so the mod works with the DLC disabled.
 - Do **not** add continuous job givers; only order one-shot swap jobs.
 - Do not copy decompiled Ludeon code or CE code into the mod; reimplement behavior.
 - CE is a soft, later integration; never a hard dependency.
@@ -81,6 +84,7 @@ Runtime logs are in `...\RimWorld by Ludeon Studios\Logs\Player.log`.
 | D6 | Draft behaviour | arm while drafted vs auto-undraft/re-draft | no auto-draft; setting later |
 | D7 | Second weapon meaning | backup on stand vs CE inventory vs sidearm slot | v1: stays on stand until manually equipped; revisit with CE |
 | D8 | Language | English only vs English + Portuguese | English only first; keys externalised |
+| D9 | Stand distinctness | distinct 1×2 locker vs a 1×1 cosmetic clone of the Odyssey stand | **distinct 1×2 locker** with a clearly different name/sprite; the richer kit is the point |
 
 ---
 
@@ -174,9 +178,14 @@ Goal: a buildable, haulable container that can hold a full kit, saves/loads, and
   - `Accepts(Thing)`: one complete outfit (mutually wearable), up to two weapons, no
     duplicate weapon-in-slot; reject everything else.
   - `Notify_ItemAdded` / `Notify_ItemRemoved` refresh cached state and CE bulk if present.
-- [ ] XML def `Building_CombatKitStand`: stuff-built, 1×2 (D2), 60 stuff,
-  `WorkToBuild 500`, research `ComplexFurniture`, `designationCategory Furniture`,
-  `uiOrder 2050`.
+- [ ] XML def `CombatKit_Stand` (ThingDef; `thingClass` = `Building_CombatKitStand`):
+  stuff-built, 1×2 (D2), 60 stuff, `WorkToBuild 500`, research `ComplexFurniture`,
+  `designationCategory Furniture`, `uiOrder 2050`. Own texture; no `MayRequire`, no Odyssey
+  references.
+- [ ] Verify with **Odyssey disabled**: the stand builds, stores gear and saves/loads with no
+  missing-def errors.
+- [ ] Verify with **Odyssey enabled**: both the vanilla outfit stand and our stand appear in
+  the build menu, and neither def/JobDef collides in `Logs\Player.log`.
 - [ ] Placeholder texture under `Textures\Things\Building\CombatKitStand\` (simple PNG).
 - [ ] Contents tab: reuse `ITab_ContentsBase` shape with a custom `ITab_ContentsCombatKitStand`
   (vanilla one casts to `Building_OutfitStand` and will not work).
@@ -343,6 +352,8 @@ loadout, no CE errors when CE is absent.
 | T15 | CE active: arm | loadout set, ammo fetched, bulk updated |
 | T16 | CE active: disarm | previous loadout restored |
 | T17 | CE absent | no CE types touched, no errors |
+| T18 | Odyssey disabled: build/load/save our stand | works with no missing defs or DLC assets |
+| T19 | Odyssey enabled: both stands available | both build; each swaps independently; no collisions |
 
 ---
 
@@ -357,6 +368,8 @@ loadout, no CE errors when CE is absent.
 - **CE 1.7 unknown** — its loadout API may change; keep CE code isolated behind one bridge
   class.
 - **Mod list** — use a clean dev profile, not the 103-mod normal profile.
+- **Odyssey coexistence** — additive only; test with the DLC both on and off so our def never
+  depends on Odyssey content.
 - **Licence** — do not paste decompiled Ludeon or CE code; write original implementations.
 
 ---
@@ -366,6 +379,7 @@ loadout, no CE errors when CE is absent.
 - A new loadout/tag/inventory system.
 - Custom job givers that continuously move items.
 - Patching or sub-classing `Building_OutfitStand` as the core container.
+- Replacing, hiding or disabling the Odyssey outfit stand.
 - Copying vanilla/CE decompiled code.
 - Bundling Harmony or game DLLs.
 - CE compatibility before CE 1.7 exists.
@@ -378,3 +392,6 @@ A player can build one combat-kit stand per colonist, load each with a combat ou
 assign each pawn, press **Arm all** before a raid, and press **Disarm all** afterwards — with
 correct round-trip, save/load safety, clear alerts for broken kits, and no errors in
 `Logs\Player.log`.
+
+The mod requires only Core + Harmony. With Odyssey installed, the vanilla outfit stand remains
+available alongside ours, and the player can choose either.

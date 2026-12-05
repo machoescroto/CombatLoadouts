@@ -59,6 +59,27 @@ or a weapon stand** — not as a combined armory locker. The source explains the
 **Decision: build our own stand and our own swap job.** Keep vanilla only as behavioral
 reference; do **not** copy its decompiled code (see licence note in `PLAN.md`).
 
+### Coexistence with the Odyssey stand
+
+Our stand is a **separate, additive building — not a replacement or a patch of the Odyssey
+one**:
+
+- It ships its own `ThingDef` (`CombatKit_Stand`), its own texture under our mod folder, and
+  its own `Building` class and JobDef/JobDriver. It never references Odyssey defs, textures or
+  jobs, so it loads and works in Core + Harmony with **no DLC installed**.
+- With Odyssey active both defs exist independently and both appear in the build menu, so the
+  player chooses:
+  - **Odyssey outfit stand** — cheap 1×1, one outfit + one weapon, vanilla behavior;
+  - **Combat Kit stand** — our richer locker (armor + weapons + ammo under CE) with
+    assignment and colony-wide arm/disarm.
+- We do **not** hide or disable the vanilla stand when Odyssey is present. The choice belongs
+  to the player. (A future optional setting could hide one for a tidier menu, but it is not
+  planned.)
+- No `MayRequire` on our def, no Odyssey dependency in `About.xml`. Compatibility is implicit:
+  nothing we build collides with `Building_OutfitStand` or `JobDefOf.UseOutfitStand`.
+- If our mod is removed from a save, our stands disappear and their contents drop like any
+  destroyed container; the Odyssey stand and the player's gear are unaffected.
+
 ---
 
 ## Core loop
@@ -88,14 +109,16 @@ during a swap doesn't double-swap.
   - one complete outfit (all apparel must be mutually wearable);
   - up to **two weapons** (primary + sidearm/melee backup) — or one plus a shield, decided
     when the job is written;
-  - ammo/magazines when CE is present.
+  - **ammo/magazines when CE is present** — ammo is a CE-only capability, injected by the CE
+    bridge (the core def stores Apparel + Weapons only).
 - Implements the same useful interfaces as the vanilla stand: `IThingHolder`,
   `IStoreSettingsParent`, `IHaulDestination`, `IHaulSource`, `IApparelSource`,
   `ISearchableContents`, plus a custom contents tab.
 - Assignment stored on the building (or in the manager) so it survives save/load and
   minification.
-- Def: `Building_CombatKitStand`, 1×2 (or 2×1), stuff-built, research `ComplexFurniture`,
-  no DLC requirement. Art starts as a placeholder core texture; real art later.
+- Def: `CombatKit_Stand` (ThingDef; `thingClass` = `Building_CombatKitStand`), 1×2 (or 2×1),
+  stuff-built, research `ComplexFurniture`, no DLC requirement. Art starts as a placeholder
+  core texture; real custom art later.
 
 ### Swap job
 
@@ -200,13 +223,15 @@ behind the CE bridge. Until CE 1.7 ships:
 
 1. **M1 — stand exists**: XML def + placeholder texture + `Building_CombatKitStand` with
    `ThingOwner`, storage filter, inspect string, contents tab, save/load. Place, haul in
-   apparel + weapons + ammo, minify, save/load. No swap job yet.
+   apparel + weapons + ammo, minify, save/load. Verify it works with Odyssey disabled and that
+   both stands appear when Odyssey is enabled. No swap job yet.
 2. **M2 — single-pawn swap**: assignment UI + `JobDriver_SwapCombatKit` + explicit state,
    round-trip apparel and one weapon. Forced-apparel set/clear. Test on 1.7 vanilla.
 3. **M3 — colony controls and safety**: Arm all / Disarm all, hotkey, alerts, multi-pawn,
    save/load mid-swap, broken-stand handling, pawn death/caravan/map change.
 4. **M4 — power features**: strict strip option, second weapon/sidearm, shield handling,
-   resync when the player edits the stand manually, labels, custom art.
+   resync when the player edits the stand manually, labels, custom art (distinct sprite, no
+   Odyssey assets).
 5. **M5 — CE bridge** (deferred until CE 1.7): ammo storage, loadout save/restore, ad-hoc
    combat loadout, bulk refresh, ammo-fetch verification.
 
