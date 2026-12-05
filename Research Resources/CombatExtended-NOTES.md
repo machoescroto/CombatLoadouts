@@ -346,3 +346,74 @@ returns 0 without `CompInventory`, CE's 1.7 loadouts may currently be **inert fo
 humanlikes** — i.e. that branch is still WIP. Don't build against CE 1.7 internals;
 build against the 1.6-documented API and re-verify when CE 1.7 releases.
 
+---
+
+## 7. Gear-swap / "combat kit" mods (one-shot toggle)
+
+Different from a loadout manager: save per-pawn weapon + armor, press a button to arm,
+press again to disarm. Compatibility story is much better because CE only fights
+*continuous* inventory management, not user-initiated one-shot jobs.
+
+### Why CE makes this worthwhile (exact numbers)
+
+`CompInventory` (`Comps/CompInventory.cs`) sums `CE_StatDefOf.WornBulk` for worn apparel
+into `currentBulk`, and `StatDefOf.Mass` into `currentWeight`. Penalties
+(`MassBulkUtility.cs`), human capacity = body size × 20 bulk / × 35 weight:
+
+| Factor | Threshold | Curve |
+|---|---|---|
+| WorkSpeedFactor | >35% bulk | 1.0 → 0.75 |
+| HitChanceBulkFactor | >25% bulk | 1.0 → 0.75 |
+| DodgeChanceFactor | >50% bulk | 1.0 → 0.87 |
+| MoveSpeedFactor | >25% weight | 1.0 → 0.75 |
+
+Example (human, capacity 20): ReconArmor `WornBulk 12` + helmet `1` = 13/20 = 65%
+→ aim ×0.84, workspeed ×0.93, dodge ×0.94. PowerArmor `15` + helmet = 16/20 = 80%
+→ aim ×0.80. Stripping armor for work is a real ~10–20% gain, not cosmetic.
+
+### Integration recipe (no Harmony patches needed for CE)
+
+Verified in CE source:
+
+1. **Only pawns with a non-default `Loadout` are managed by CE**
+   (`JobGiver_UpdateLoadout.GetPriority` → `loadout != null && !loadout.defaultLoadout`).
+   So a pawn with no loadout is untouched — but then CE will *not* fetch ammo either
+   (`JobGiver_CheckReload` needs a loadout for fetching, only reloads from inventory otherwise).
+2. **On arm**: assign a generated "Combat: <pawn>" `Loadout`:
+   ```csharp
+   var lo = new Loadout($"Combat: {pawn.LabelShort}");
+   lo.AddSlot(new LoadoutSlot(primaryWeaponDef, 1));   // explicit slot => SlotCount 1
+   lo.adHoc = true;            // auto-manage ammo for the equipped weapon
+   lo.adHocMags = 4;
+   lo.dropUndefined = false;   // do NOT strip everything else
+   ```
+   `SlotCount > 0` also makes `JobGiver_TakeAndEquip` back off (`SlotCount` = own slots).
+   Save `pawn.GetLoadout()` and restore it on disarm.
+3. **On arm, force the armor**: `pawn.outfits.forcedHandler.SetForced(apparel, true)`.
+   `JobGiver_OptimizeApparel` checks `AllowedToAutomaticallyDrop` before removing apparel
+   not allowed by the policy, so forcing stops vanilla from stripping it. Unforce on disarm.
+4. **Never add a continuous `JobGiver`** for pickup/drop. Use one-shot `JobDriver`s from a
+   gizmo/button; those preempt the think tree and don't thrash.
+5. Vanilla jobs to reuse: `JobDefOf.Equip`, `JobDefOf.Wear`, `JobDefOf.RemoveApparel`,
+   `JobDefOf.DropEquipment`.
+6. Apparel policies in 1.7 are `ApparelPolicy` (not `Outfit`); `Current.Game.outfitDatabase
+   .MakeNewOutfit()` creates one. For exact items, `forcedHandler` is better than policy filters.
+
+### The actual hard part: storage and logistics
+
+Bulk means the pawn can't carry both kits, so the off-duty set must live somewhere:
+
+| Storage model | Pros | Cons |
+|---|---|---|
+| Dropped at pawn's feet | trivial to code | clutter, hauled away, hard to find |
+| Designated armory stockpile/zone | native hauling, no new building | pawns may haul gear elsewhere; stockpile filters |
+| "Gear locker" building (ThingOwner) | per-pawn, safe, tidy | new building + ITab + haul jobs |
+| Pawn inventory | instant | defeats the bulk purpose |
+
+Also decide: arm = walk-and-fetch (realistic, slow) vs pre-positioned gear near defenses;
+and whether arming auto-drafts.
+
+Open design questions for this mod: storage model, instant vs fetch, draft coupling,
+what happens when a kit item is missing/destroyed, per-pawn vs shared kits.
+
+
