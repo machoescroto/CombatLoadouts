@@ -219,3 +219,130 @@ packageId.
 
 Debugging loop: enable `LogUnpatchedDefs` in CE settings → launch → read the CE log lines
 → patch what it lists → repeat.
+
+---
+
+## 6. Loadout mods — the real conflict surface
+
+If the mod being built is a **loadout mod**, this is the section that matters. CE does
+not merely "have a loadout feature"; its loadout system is load-bearing.
+
+### What CE owns
+
+CE's loadout system is the replacement for vanilla inventory behaviour. It is **not
+optional** and has no on/off setting (`EnableAmmoSystem` toggles ammo, not loadouts).
+
+| Piece | File |
+|---|---|
+| Data + save/load (`LoadoutManager : GameComponent`) | `Loadouts/GameComp_LoadoutManager.cs` |
+| `Loadout`, `LoadoutSlot`, `LoadoutGenericDef` | `Loadouts/Loadout.cs`, `LoadoutSlot.cs`, `Defs/LoadoutGenericDef.cs` |
+| Job giver that fetches/drops items | `Jobs/JobGiver_UpdateLoadout.cs` |
+| "Don't drop this" tracking | `Loadouts/Utility_HoldTracker.cs` |
+| UI tab + column | `Loadouts/MainTabWindow_OutfitsAndLoadouts.cs`, `PawnColumnWorker_Loadout.cs` |
+| NPC loadout generation | `Defs/LoadoutPropertiesExtension.cs` (DefModExtension on `PawnKindDef`) |
+
+Think-tree wiring (XML patches, `Patches/Core/ThinkTreeDefs/Humanlike.xml`):
+- `JobGiver_UpdateLoadout`, `JobGiver_CheckReload`, `JobGiver_ModifyCarriedWeapon`
+  are added to `MainColonistBehaviorCore`.
+- `JobGiver_PackFood` is replaced by `ThinkNode_ConditionalHasLoadout`.
+- `JobGiver_TakeAndEquip` is inserted into `HumanlikeConstant`.
+
+So any mod that also injects "go pick up / drop item" job givers into the same trees
+will fight CE, and pawns will thrash between jobs. This is the actual mechanism behind
+"incompatible with CE", not a vague feature overlap.
+
+### What CE does NOT own: apparel
+
+`JobGiver_UpdateLoadout` handles inventory and equipment only, and at the end delegates
+apparel to vanilla:
+
+```csharp
+return pawn.thinker?.TryGetMainTreeThinkNode<JobGiver_OptimizeApparel>()?.TryGiveJob(pawn);
+```
+
+CE keeps vanilla `Outfit`s for apparel. That is the seam the community exploit uses.
+
+### The known case: Compositable Loadouts
+
+- `simplyWiri/Loadout-Compositing` — tags + composable loadouts + procurement bills,
+  covers **apparel and held items**. Alive, has a 1.7 folder.
+- Steam guide states: *"Officially Compositable Loadout is NOT COMPATIBLE with Combat
+  Extended."* The workaround given: use CE for weapons/inventory, and Compositable
+  Loadouts **only for apparel**. Conflict comes from held items, not apparel.
+- CE patch request #3574 → closed; CE instead merged its own
+  "Composable and Ad-Hoc Loadouts" (PR #3927, 2025-06): parent-loadout inheritance,
+  ad-hoc ammo loadouts, `dropUndefined` toggle. It did **not** add tag compositing,
+  alternatives, quality filters, or procurement bills. Those gaps remain.
+
+### Integration API (public, usable from our mod)
+
+If we build on CE's model instead of competing with it:
+
+```csharp
+// global list, managed by CE
+List<Loadout> loadouts = CombatExtended.LoadoutManager.Loadouts;
+CombatExtended.LoadoutManager.AddLoadout(loadout);
+CombatExtended.LoadoutManager.RemoveLoadout(loadout);
+CombatExtended.LoadoutManager.GetLoadoutByLabel("Sniper");
+CombatExtended.LoadoutManager.GetLoadoutById(id);
+
+// per-pawn
+Loadout l = pawn.GetLoadout();
+pawn.SetLoadout(l);
+pawn.SetLoadoutById(id);
+
+// build a loadout
+var lo = new Loadout("Sniper");
+lo.AddSlot(new LoadoutSlot(ThingDefOf.Gun_AssaultRifle, 1));
+lo.AddSlot(new LoadoutSlot(DefDatabase<LoadoutGenericDef>.GetNamed("GenericAmmo-Gun_AssaultRifle")));
+lo.parentID = parentLoadout.UniqueID;     // composable parent
+lo.adHoc = true; lo.adHocMags = 6;        // auto ammo
+lo.dropUndefined = false;                 // keep unlisted items
+
+// import/export (what CE's own save/load dialogs use)
+LoadoutConfig cfg = lo.ToConfig();
+Loadout back = Loadout.FromConfig(cfg, out List<string> unloadable);
+```
+
+Limits to know:
+- `LoadoutSlot` = one `ThingDef` or one `LoadoutGenericDef`, with a count. **No
+  alternatives, no quality/HP filters, no apparel.**
+- `LoadoutGenericDef` predicates are set in C# (a `private Predicate<ThingDef>`), so you
+  cannot author new generics purely in XML — code is required.
+- `LoadoutPropertiesExtension` *is* XML-authorable: it's a `DefModExtension` for
+  `PawnKindDef` (ammo counts, sidearms, shields) and works without code.
+
+### Three viable designs
+
+| Design | CE conflict | Effort | Notes |
+|---|---|---|---|
+| **A. Apparel-only** (outfits/tags/alternatives) | none — CE defers apparel to vanilla | low | Proven formula (CL's workaround). Safe. |
+| **B. Complement CE** (tags/templates/UI that compile to CE `Loadout`s) | none if we never issue jobs ourselves | medium | Uses public API above; we become a front-end, CE stays the executor. |
+| **C. Replace CE loadouts** | total | high | Must `incompatibleWith` CE, or disable ourselves when CE present. Don't. |
+
+Option B detail: the mod must **not** add its own `JobGiver` for inventory. It may only
+mutate `Loadout`/`LoadoutSlot` data and let CE's `JobGiver_UpdateLoadout` do the work.
+If the mod needs alerts/bills, those are pure UI/data and are safe.
+
+### Soft dependency in C#
+
+CE's assembly does not exist without CE, so a hard reference will crash the mod. Use a
+bridge assembly + runtime detection, or reflection. Recommended:
+
+```csharp
+static bool CEActive =>
+    ModLister.GetActiveModWithIdentifier("CETeam.CombatExtended", ignorePostfix: true) != null;
+```
+
+and keep every CE type touch behind that check (in a separate class/assembly, or via
+reflection). Compile-time reference can be `<Private>false</Private>` /
+`ExcludeAssets="runtime"` so we don't ship `CombatExtended.dll`.
+
+### Version caveat for 1.7
+
+In `1.7-Test`, `Human` never gets `CompProperties_Inventory` (only `Races_Animal_Base`
+does; HAR races get it via `RaceUtils.cs`). Since `JobGiver_UpdateLoadout.GetPriority`
+returns 0 without `CompInventory`, CE's 1.7 loadouts may currently be **inert for
+humanlikes** — i.e. that branch is still WIP. Don't build against CE 1.7 internals;
+build against the 1.6-documented API and re-verify when CE 1.7 releases.
+
