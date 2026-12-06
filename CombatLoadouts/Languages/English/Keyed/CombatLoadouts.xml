@@ -9,7 +9,7 @@
   <CombatLoadouts_GizmoBusyDesc>A combat loadout job is already running.</CombatLoadouts_GizmoBusyDesc>
   <CombatLoadouts_GizmoNoLoadoutDesc>This colonist has no combat loadout yet. Use "Edit combat loadout" first.</CombatLoadouts_GizmoNoLoadoutDesc>
 
-  <CombatLoadouts_WindowTitle>Combat loadout: {0}</CombatLoadouts_WindowTitle>
+  <CombatLoadouts_WindowTitle>Combat loadout: {0} — {1}</CombatLoadouts_WindowTitle>
   <CombatLoadouts_LoadoutHeader>Loadout</CombatLoadouts_LoadoutHeader>
   <CombatLoadouts_LoadoutEmpty>No items yet. Pick apparel and weapons from the list on the right.</CombatLoadouts_LoadoutEmpty>
   <CombatLoadouts_ItemsHeader>Available items</CombatLoadouts_ItemsHeader>
@@ -18,7 +18,8 @@
   <CombatLoadouts_NoItemsOnMap>No apparel or weapons found on this map.</CombatLoadouts_NoItemsOnMap>
   <CombatLoadouts_PresetsHeader>Presets</CombatLoadouts_PresetsHeader>
   <CombatLoadouts_SavePreset>Save</CombatLoadouts_SavePreset>
-  <CombatLoadouts_ApplyPreset>Apply preset…</CombatLoadouts_ApplyPreset>
+  <CombatLoadouts_ApplyPreset>Select preset…</CombatLoadouts_ApplyPreset>
+  <CombatLoadouts_CurrentPreset>{0} (current)</CombatLoadouts_CurrentPreset>
   <CombatLoadouts_NoPresets>No presets saved yet.</CombatLoadouts_NoPresets>
   <CombatLoadouts_StatusWorn>worn</CombatLoadouts_StatusWorn>
   <CombatLoadouts_StatusEquipped>equipped</CombatLoadouts_StatusEquipped>

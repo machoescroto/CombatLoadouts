@@ -259,5 +259,43 @@ namespace CombatLoadouts
                 }
             }
         }
+
+        public bool HasPreset(string name)
+        {
+            if (name.NullOrEmpty())
+            {
+                return false;
+            }
+            for (int i = 0; i < AllPresets.Count; i++)
+            {
+                if (AllPresets[i].name == name.Trim())
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Stores the loadout under its current name only when no preset with that name exists
+        /// yet. Used as a safety net so a named colony loadout is never lost just because the
+        /// player never pressed Save.
+        /// </summary>
+        public void SavePresetIfMissing(string name, PawnLoadout loadout)
+        {
+            if (loadout == null || !loadout.HasAnyItems)
+            {
+                return;
+            }
+            if (name.NullOrEmpty())
+            {
+                name = GetNextLoadoutName();
+            }
+            if (HasPreset(name))
+            {
+                return;
+            }
+            SavePreset(name, loadout);
+        }
     }
 }

@@ -49,6 +49,26 @@ namespace CombatLoadouts
             RebuildRows();
         }
 
+        public override void PostClose()
+        {
+            base.PostClose();
+
+            // Safety net: a named loadout should survive even if the player never pressed Save.
+            // Only creates a preset when the name does not exist yet, so shared presets are not
+            // overwritten by unsaved experiments.
+            if (pawn == null || pawn.Dead)
+            {
+                return;
+            }
+
+            GameComponent_CombatLoadouts component = GameComponent_CombatLoadouts.Instance;
+            PawnLoadout loadout = component?.GetLoadout(pawn);
+            if (loadout != null && loadout.HasAnyItems)
+            {
+                component.SavePresetIfMissing(component.EnsureLoadoutName(loadout), loadout);
+            }
+        }
+
         public override void DoWindowContents(Rect inRect)
         {
             if (pawn == null || pawn.Dead || pawn.Map == null)
@@ -65,11 +85,12 @@ namespace CombatLoadouts
             }
 
             PawnLoadout loadout = component.GetOrCreateLoadout(pawn);
+            string loadoutName = component.EnsureLoadoutName(loadout);
 
             Rect header = new Rect(inRect.x, inRect.y, inRect.width, 34f);
             using (new TextBlock(GameFont.Medium, TextAnchor.MiddleLeft, true, null))
             {
-                Widgets.Label(header, "CombatLoadouts_WindowTitle".Translate(pawn.LabelShortCap));
+                Widgets.Label(header, "CombatLoadouts_WindowTitle".Translate(pawn.LabelShortCap, loadoutName));
             }
 
             Rect body = new Rect(inRect.x, header.yMax + 4f, inRect.width, inRect.height - header.height - 8f);
@@ -205,11 +226,23 @@ namespace CombatLoadouts
                 }
                 else
                 {
+                    string currentName = component.EnsureLoadoutName(loadout);
                     for (int i = 0; i < component.AllPresets.Count; i++)
                     {
                         string preset = component.AllPresets[i].name;
-                        options.Add(new FloatMenuOption(preset, () =>
+                        string label = preset == currentName
+                            ? "CombatLoadouts_CurrentPreset".Translate(preset)
+                            : preset;
+                        options.Add(new FloatMenuOption(label, () =>
                         {
+                            // Never lose the set the pawn is leaving: store it under its own
+                            // name before switching, unless that is the preset being applied.
+                            string leavingName = component.EnsureLoadoutName(loadout);
+                            if (leavingName != preset)
+                            {
+                                component.SavePresetIfMissing(leavingName, loadout);
+                            }
+
                             component.ApplyPreset(preset, loadout);
                             presetName = component.EnsureLoadoutName(loadout);
                             RebuildRows();
