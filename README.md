@@ -67,4 +67,4 @@ from the Workshop folder.
 
 ## License
 
-No license has been chosen yet.
+MIT — see [LICENSE](LICENSE).
