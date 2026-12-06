@@ -25,6 +25,8 @@ This folder is the working area for creating RimWorld mods (XML defs + C# + Harm
 | `Research Resources/CombatExtended-NOTES.md` | **Read before touching anything combat-related.** How CE compatibility works, version status, the auto-patchers, public C# API, how to ship our own gated compat patch. |
 | `Research Resources/CombatExtended.wiki/` | Official CE `Compatibility-Patch-Guide.md` (templates for apparel/melee/ranged/turret/pawn/ammo) and `API-Reference.md` (`BlockerRegistry`). |
 | `Research Resources/CombatExtended-1.7-Test/` | Sparse clone of CE's `1.7-Test` branch: **767 real `ModPatches/`** to copy shapes from, plus `Source/CombatExtended/Compatibility/`. CE is CC BY-NC-SA — study, don't copy code. |
+| `Research Resources/AdaptiveStorageFramework-NOTES.md` | Evaluation of ASF (1.4–1.6 only, no 1.7 build). Verdict: **do not depend on/vendor it**; concepts only. |
+| `Research Resources/Adaptive-Storage-Framework/` | Local clone of `github.com/bbradson/Adaptive-Storage-Framework` (MIT, study only, gitignored). Source and `Docs/modules/ROOT/pages/`. |
 
 Rules for these:
 
