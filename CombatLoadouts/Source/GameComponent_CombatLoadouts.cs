@@ -156,7 +156,7 @@ namespace CombatLoadouts
             }
             if (name.NullOrEmpty())
             {
-                name = "Preset " + (AllPresets.Count + 1);
+                name = GetNextLoadoutName();
             }
 
             LoadoutPreset preset = new LoadoutPreset { name = name.Trim() };
@@ -177,6 +177,9 @@ namespace CombatLoadouts
                 }
             }
             AllPresets.Add(preset);
+
+            // The pawn's loadout now carries the name the player just saved it under.
+            loadout.name = preset.name;
         }
 
         public bool ApplyPreset(string name, PawnLoadout loadout)
@@ -190,10 +193,60 @@ namespace CombatLoadouts
                 if (AllPresets[i].name == name)
                 {
                     loadout.CopyEntriesFrom(AllPresets[i].entries);
+                    loadout.name = AllPresets[i].name;
                     return true;
                 }
             }
             return false;
+        }
+
+        /// <summary>
+        /// A free "Loadout N" name, skipping names already used by presets or other pawns.
+        /// </summary>
+        public string GetNextLoadoutName()
+        {
+            HashSet<string> used = new HashSet<string>();
+            if (presets != null)
+            {
+                for (int i = 0; i < presets.Count; i++)
+                {
+                    if (!presets[i].name.NullOrEmpty())
+                    {
+                        used.Add(presets[i].name);
+                    }
+                }
+            }
+            if (loadouts != null)
+            {
+                for (int i = 0; i < loadouts.Count; i++)
+                {
+                    if (!loadouts[i].name.NullOrEmpty())
+                    {
+                        used.Add(loadouts[i].name);
+                    }
+                }
+            }
+
+            int index = 1;
+            while (used.Contains("Loadout " + index))
+            {
+                index++;
+            }
+            return "Loadout " + index;
+        }
+
+        /// <summary>Returns the pawn's loadout name, assigning a default one on first use.</summary>
+        public string EnsureLoadoutName(PawnLoadout loadout)
+        {
+            if (loadout == null)
+            {
+                return "";
+            }
+            if (loadout.name.NullOrEmpty())
+            {
+                loadout.name = GetNextLoadoutName();
+            }
+            return loadout.name;
         }
     }
 }

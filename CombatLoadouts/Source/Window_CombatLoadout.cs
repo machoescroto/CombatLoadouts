@@ -39,6 +39,13 @@ namespace CombatLoadouts
         public override void PostOpen()
         {
             base.PostOpen();
+
+            GameComponent_CombatLoadouts component = GameComponent_CombatLoadouts.Instance;
+            PawnLoadout loadout = component?.GetOrCreateLoadout(pawn);
+            presetName = component != null && loadout != null
+                ? component.EnsureLoadoutName(loadout)
+                : "";
+
             RebuildRows();
         }
 
@@ -151,11 +158,11 @@ namespace CombatLoadouts
                     "CombatLoadouts_SavePreset".Translate()))
             {
                 string name = presetName.NullOrEmpty()
-                    ? "Preset " + (component.AllPresets.Count + 1)
+                    ? component.GetNextLoadoutName()
                     : presetName.Trim();
                 component.SavePreset(name, loadout);
-                presetName = name;
-                Messages.Message("CombatLoadouts_MsgPresetSaved".Translate(name),
+                presetName = component.EnsureLoadoutName(loadout);
+                Messages.Message("CombatLoadouts_MsgPresetSaved".Translate(presetName),
                     MessageTypeDefOf.TaskCompletion, false);
             }
 
@@ -175,6 +182,7 @@ namespace CombatLoadouts
                         options.Add(new FloatMenuOption(preset, () =>
                         {
                             component.ApplyPreset(preset, loadout);
+                            presetName = component.EnsureLoadoutName(loadout);
                             RebuildRows();
                         }));
                     }

@@ -49,6 +49,7 @@ namespace CombatLoadouts
     public class PawnLoadout : IExposable
     {
         public Pawn pawn;
+        public string name;
         public List<LoadoutEntry> entries = new List<LoadoutEntry>();
 
         /// <summary>
@@ -66,6 +67,7 @@ namespace CombatLoadouts
         public void ExposeData()
         {
             Scribe_References.Look(ref pawn, "pawn");
+            Scribe_Values.Look(ref name, "name");
             Scribe_Collections.Look(ref entries, "entries", LookMode.Deep);
             Scribe_Collections.Look(ref displacedGear, "displacedGear", LookMode.Reference);
             Scribe_Collections.Look(ref appliedGear, "appliedGear", LookMode.Reference);
