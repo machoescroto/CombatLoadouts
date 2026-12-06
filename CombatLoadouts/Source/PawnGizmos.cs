@@ -26,7 +26,7 @@ namespace CombatLoadouts
 
         public static IEnumerable<Gizmo> GetGizmos(Pawn pawn)
         {
-            if (pawn == null || pawn.Dead || pawn.Map == null || !pawn.IsColonistPlayerControlled)
+            if (pawn == null || pawn.Dead || pawn.Downed || pawn.Map == null || !pawn.IsColonistPlayerControlled)
             {
                 yield break;
             }
