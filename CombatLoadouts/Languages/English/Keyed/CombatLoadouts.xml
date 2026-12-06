@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <CombatLoadouts_GizmoEquipLabel>Equip combat loadout</CombatLoadouts_GizmoEquipLabel>
+  <CombatLoadouts_GizmoEquipDesc>Fetch and equip this colonist's combat loadout from storage. Items that are missing, forbidden or unusable are skipped and reported.</CombatLoadouts_GizmoEquipDesc>
+  <CombatLoadouts_GizmoUnequipLabel>Unequip combat loadout</CombatLoadouts_GizmoUnequipLabel>
+  <CombatLoadouts_GizmoUnequipDesc>Remove the loadout items and carry them to storage. Cancelled if any item has nowhere to go.</CombatLoadouts_GizmoUnequipDesc>
+  <CombatLoadouts_GizmoEditLabel>Edit combat loadout</CombatLoadouts_GizmoEditLabel>
+  <CombatLoadouts_GizmoEditDesc>Choose which apparel and weapon this colonist's combat loadout should contain.</CombatLoadouts_GizmoEditDesc>
+  <CombatLoadouts_GizmoBusyDesc>A combat loadout job is already running.</CombatLoadouts_GizmoBusyDesc>
+  <CombatLoadouts_GizmoNoLoadoutDesc>This colonist has no combat loadout yet. Use "Edit combat loadout" first.</CombatLoadouts_GizmoNoLoadoutDesc>
+
+  <CombatLoadouts_WindowTitle>Combat loadout: {0}</CombatLoadouts_WindowTitle>
+  <CombatLoadouts_LoadoutHeader>Loadout</CombatLoadouts_LoadoutHeader>
+  <CombatLoadouts_LoadoutEmpty>No items yet. Pick apparel and weapons from the list on the right.</CombatLoadouts_LoadoutEmpty>
+  <CombatLoadouts_ItemsHeader>Available items</CombatLoadouts_ItemsHeader>
+  <CombatLoadouts_AddHint>Click an item to add or remove it. Loadouts store the item type, so any copy can satisfy them.</CombatLoadouts_AddHint>
+  <CombatLoadouts_NoItemsMatch>No items match the search.</CombatLoadouts_NoItemsMatch>
+  <CombatLoadouts_NoItemsOnMap>No apparel or weapons found on this map.</CombatLoadouts_NoItemsOnMap>
+  <CombatLoadouts_PresetsHeader>Presets</CombatLoadouts_PresetsHeader>
+  <CombatLoadouts_SavePreset>Save</CombatLoadouts_SavePreset>
+  <CombatLoadouts_ApplyPreset>Apply preset…</CombatLoadouts_ApplyPreset>
+  <CombatLoadouts_NoPresets>No presets saved yet.</CombatLoadouts_NoPresets>
+  <CombatLoadouts_StatusWorn>worn</CombatLoadouts_StatusWorn>
+  <CombatLoadouts_StatusEquipped>equipped</CombatLoadouts_StatusEquipped>
+  <CombatLoadouts_StatusNoInstance>none available</CombatLoadouts_StatusNoInstance>
+
+  <CombatLoadouts_MsgNothingToEquip>{0} could not equip anything: {1}</CombatLoadouts_MsgNothingToEquip>
+  <CombatLoadouts_MsgMissingOnEquip>{0} equipped the loadout, but some items were unavailable: {1}</CombatLoadouts_MsgMissingOnEquip>
+  <CombatLoadouts_MsgNoStorage>{0} cannot unequip: no storage accepts {1}. Nothing was removed.</CombatLoadouts_MsgNoStorage>
+  <CombatLoadouts_MsgItemDropped>No storage left for {0}; dropped it at {1}'s feet.</CombatLoadouts_MsgItemDropped>
+  <CombatLoadouts_MsgPresetSaved>Saved preset "{0}".</CombatLoadouts_MsgPresetSaved>
+
+  <CombatLoadouts_ReasonForbidden>forbidden</CombatLoadouts_ReasonForbidden>
+  <CombatLoadouts_ReasonReserved>reserved</CombatLoadouts_ReasonReserved>
+  <CombatLoadouts_ReasonUnreachable>unreachable</CombatLoadouts_ReasonUnreachable>
+  <CombatLoadouts_ReasonNotOnMap>not on the map</CombatLoadouts_ReasonNotOnMap>
+  <CombatLoadouts_ReasonWornByOther>worn by {0}</CombatLoadouts_ReasonWornByOther>
+  <CombatLoadouts_ReasonEquippedByOther>equipped by {0}</CombatLoadouts_ReasonEquippedByOther>
+  <CombatLoadouts_ReasonCannotWear>cannot be worn by this pawn</CombatLoadouts_ReasonCannotWear>
+  <CombatLoadouts_ReasonBiocoded>biocoded to someone else</CombatLoadouts_ReasonBiocoded>
+  <CombatLoadouts_ReasonPolicy>not allowed by the apparel policy</CombatLoadouts_ReasonPolicy>
+  <CombatLoadouts_ReasonCannotWield>cannot be wielded by this pawn</CombatLoadouts_ReasonCannotWield>
+  <CombatLoadouts_ReasonBurning>on fire</CombatLoadouts_ReasonBurning>
+</LanguageData>

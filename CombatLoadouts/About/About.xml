@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ModMetaData>
+  <name>Combat Loadouts</name>
+  <author>felip</author>
+  <packageId>felip.CombatLoadouts</packageId>
+  <supportedVersions>
+    <li>1.7</li>
+  </supportedVersions>
+  <description>Per-pawn combat loadouts on top of normal colony storage.
+
+Give a colonist a combat loadout (armour and a weapon, drawn from the items that actually exist on the map), then press one gizmo to make them fetch and equip it. Press it again and they carry the loadout back to storage instead of dropping it on the floor.
+
+Features:
+- By-def loadouts: any item of that type can satisfy the loadout.
+- Apparel respects the pawn's apparel policy (durability/quality filters included).
+- Displaced work clothes are moved into the pawn's inventory and can be hauled away.
+- Named presets reusable across colonists.
+- No new buildings, no DLC requirement.
+
+Requires Harmony. Combat Extended ammo support is designed in but stays disabled until CE ships a 1.7 build.</description>
+  <modDependencies>
+    <li>
+      <packageId>brrainz.harmony</packageId>
+      <displayName>Harmony</displayName>
+      <steamWorkshopUrl>steam://url/CommunityFilePage/2009463077</steamWorkshopUrl>
+      <downloadUrl>https://github.com/pardeike/HarmonyRimWorld/releases/latest</downloadUrl>
+    </li>
+  </modDependencies>
+</ModMetaData>

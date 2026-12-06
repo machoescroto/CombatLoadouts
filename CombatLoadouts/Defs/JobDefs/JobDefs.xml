@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <JobDef>
+    <defName>CombatLoadouts_Equip</defName>
+    <driverClass>CombatLoadouts.JobDriver_EquipLoadout</driverClass>
+    <reportString>equipping a combat loadout.</reportString>
+    <casualInterruptible>false</casualInterruptible>
+    <suspendable>false</suspendable>
+  </JobDef>
+
+  <JobDef>
+    <defName>CombatLoadouts_Store</defName>
+    <driverClass>CombatLoadouts.JobDriver_StoreLoadout</driverClass>
+    <reportString>storing a combat loadout.</reportString>
+    <casualInterruptible>false</casualInterruptible>
+    <suspendable>false</suspendable>
+  </JobDef>
+</Defs>

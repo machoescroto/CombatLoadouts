@@ -1,0 +1,288 @@
+using System.Collections.Generic;
+using RimWorld;
+using Verse;
+using Verse.AI;
+
+namespace CombatLoadouts
+{
+    public static class LoadoutResolver
+    {
+        /// <summary>True when the pawn already wears/equips something that satisfies the entry.</summary>
+        public static bool IsSatisfied(Pawn pawn, LoadoutEntry entry)
+        {
+            if (pawn == null || entry?.def == null)
+            {
+                return false;
+            }
+
+            if (entry.slot == LoadoutSlot.Apparel)
+            {
+                List<Apparel> worn = pawn.apparel?.WornApparel;
+                if (worn != null)
+                {
+                    for (int i = 0; i < worn.Count; i++)
+                    {
+                        if (worn[i].def == entry.def)
+                        {
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            }
+
+            if (entry.slot == LoadoutSlot.Weapon)
+            {
+                return pawn.equipment?.Primary != null && pawn.equipment.Primary.def == entry.def;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Resolves every entry to a concrete thing on the map. Entries that are already worn or
+        /// equipped are dropped from the list; entries with no usable instance are reported.
+        /// </summary>
+        public static List<Thing> ResolveForEquip(Pawn pawn, PawnLoadout loadout, List<string> missing)
+        {
+            List<Thing> result = new List<Thing>();
+            if (pawn?.Map == null || loadout?.entries == null)
+            {
+                return result;
+            }
+
+            for (int i = 0; i < loadout.entries.Count; i++)
+            {
+                LoadoutEntry entry = loadout.entries[i];
+                if (entry?.def == null || entry.slot == LoadoutSlot.Ammo)
+                {
+                    continue;
+                }
+                if (IsSatisfied(pawn, entry))
+                {
+                    continue;
+                }
+
+                Thing best = FindBest(pawn, entry.def, entry.slot, out string reason);
+                if (best != null)
+                {
+                    result.Add(best);
+                }
+                else
+                {
+                    missing?.Add(entry.def.label + (reason.NullOrEmpty() ? "" : " (" + reason + ")"));
+                }
+            }
+            return result;
+        }
+
+        /// <summary>Best available instance of the def for this pawn, or null with a reason.</summary>
+        public static Thing FindBest(Pawn pawn, ThingDef def, LoadoutSlot slot, out string reason)
+        {
+            reason = null;
+            if (pawn?.Map == null || def == null)
+            {
+                reason = null;
+                return null;
+            }
+
+            Map map = pawn.Map;
+            List<Thing> candidates = map.listerThings.ThingsOfDef(def);
+            Thing best = null;
+            float bestDistance = float.MaxValue;
+            string firstReason = null;
+
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                Thing candidate = candidates[i];
+                if (!IsUsable(pawn, candidate, slot, out string candidateReason))
+                {
+                    if (firstReason == null)
+                    {
+                        firstReason = candidateReason;
+                    }
+                    continue;
+                }
+
+                float distance = pawn.Position.DistanceToSquared(candidate.PositionHeld);
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = candidate;
+                }
+            }
+
+            reason = best == null ? (firstReason ?? "CombatLoadouts_ReasonNotOnMap".Translate()) : null;
+            return best;
+        }
+
+        public static bool IsUsable(Pawn pawn, Thing thing, LoadoutSlot slot, out string reason)
+        {
+            reason = null;
+            if (thing == null || thing.Destroyed)
+            {
+                reason = "CombatLoadouts_ReasonNotOnMap".Translate();
+                return false;
+            }
+            if (!thing.Spawned || thing.Map != pawn.Map)
+            {
+                reason = "CombatLoadouts_ReasonNotOnMap".Translate();
+                return false;
+            }
+            if (thing.IsForbidden(pawn))
+            {
+                reason = "CombatLoadouts_ReasonForbidden".Translate();
+                return false;
+            }
+            if (thing.IsBurning())
+            {
+                reason = "CombatLoadouts_ReasonBurning".Translate();
+                return false;
+            }
+            if (!pawn.CanReserve(thing, 1, -1, null, false))
+            {
+                reason = "CombatLoadouts_ReasonReserved".Translate();
+                return false;
+            }
+            if (!pawn.CanReach(thing, PathEndMode.ClosestTouch, Danger.Deadly))
+            {
+                reason = "CombatLoadouts_ReasonUnreachable".Translate();
+                return false;
+            }
+
+            if (slot == LoadoutSlot.Apparel)
+            {
+                return IsUsableApparel(pawn, thing as Apparel, out reason);
+            }
+            if (slot == LoadoutSlot.Weapon)
+            {
+                return IsUsableWeapon(pawn, thing as ThingWithComps, out reason);
+            }
+            return false;
+        }
+
+        private static bool IsUsableApparel(Pawn pawn, Apparel apparel, out string reason)
+        {
+            reason = null;
+            if (apparel == null)
+            {
+                reason = "CombatLoadouts_ReasonNotOnMap".Translate();
+                return false;
+            }
+            if (apparel.Wearer != null)
+            {
+                reason = apparel.Wearer == pawn
+                    ? null
+                    : "CombatLoadouts_ReasonWornByOther".Translate(apparel.Wearer.LabelShort);
+                return false;
+            }
+            if (!apparel.PawnCanWear(pawn, ignoreGender: true))
+            {
+                reason = "CombatLoadouts_ReasonCannotWear".Translate();
+                return false;
+            }
+            if (!ApparelUtility.HasPartsToWear(pawn, apparel.def))
+            {
+                reason = "CombatLoadouts_ReasonCannotWear".Translate();
+                return false;
+            }
+            if (CompBiocodable.IsBiocoded(apparel) && !CompBiocodable.IsBiocodedFor(apparel, pawn))
+            {
+                reason = "CombatLoadouts_ReasonBiocoded".Translate();
+                return false;
+            }
+
+            ApparelPolicy policy = pawn.outfits?.CurrentApparelPolicy;
+            if (policy != null && !policy.filter.Allows(apparel))
+            {
+                reason = "CombatLoadouts_ReasonPolicy".Translate();
+                return false;
+            }
+            return true;
+        }
+
+        private static bool IsUsableWeapon(Pawn pawn, ThingWithComps weapon, out string reason)
+        {
+            reason = null;
+            if (weapon == null || !weapon.def.IsWeapon)
+            {
+                reason = "CombatLoadouts_ReasonNotOnMap".Translate();
+                return false;
+            }
+            if (pawn.equipment != null && pawn.equipment.Contains(weapon))
+            {
+                reason = null;
+                return false;
+            }
+            if (weapon.ParentHolder is Pawn_EquipmentTracker otherEquipment
+                && otherEquipment.pawn != null && otherEquipment.pawn != pawn)
+            {
+                reason = "CombatLoadouts_ReasonEquippedByOther".Translate(otherEquipment.pawn.LabelShort);
+                return false;
+            }
+            if (weapon.ParentHolder is Pawn_InventoryTracker otherInventory
+                && otherInventory.pawn != null && otherInventory.pawn != pawn)
+            {
+                reason = "CombatLoadouts_ReasonReserved".Translate();
+                return false;
+            }
+            if (CompBiocodable.IsBiocoded(weapon) && !CompBiocodable.IsBiocodedFor(weapon, pawn))
+            {
+                reason = "CombatLoadouts_ReasonBiocoded".Translate();
+                return false;
+            }
+            if (!EquipmentUtility.CanEquip(weapon, pawn, out string cantReason))
+            {
+                reason = cantReason.NullOrEmpty()
+                    ? "CombatLoadouts_ReasonCannotWield".Translate()
+                    : cantReason;
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>Apparel and weapons currently worn/equipped that belong to the loadout.</summary>
+        public static List<Thing> GetEquippedLoadoutItems(Pawn pawn, PawnLoadout loadout)
+        {
+            List<Thing> result = new List<Thing>();
+            if (pawn == null || loadout?.entries == null)
+            {
+                return result;
+            }
+
+            for (int i = 0; i < loadout.entries.Count; i++)
+            {
+                LoadoutEntry entry = loadout.entries[i];
+                if (entry?.def == null)
+                {
+                    continue;
+                }
+
+                if (entry.slot == LoadoutSlot.Apparel)
+                {
+                    List<Apparel> worn = pawn.apparel?.WornApparel;
+                    if (worn == null)
+                    {
+                        continue;
+                    }
+                    for (int j = 0; j < worn.Count; j++)
+                    {
+                        if (worn[j].def == entry.def && !result.Contains(worn[j]))
+                        {
+                            result.Add(worn[j]);
+                        }
+                    }
+                }
+                else if (entry.slot == LoadoutSlot.Weapon)
+                {
+                    ThingWithComps primary = pawn.equipment?.Primary;
+                    if (primary != null && primary.def == entry.def && !result.Contains(primary))
+                    {
+                        result.Add(primary);
+                    }
+                }
+            }
+            return result;
+        }
+    }
+}

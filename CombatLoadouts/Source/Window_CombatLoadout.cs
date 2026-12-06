@@ -1,0 +1,365 @@
+using System;
+using System.Collections.Generic;
+using RimWorld;
+using UnityEngine;
+using Verse;
+
+namespace CombatLoadouts
+{
+    /// <summary>
+    /// Loadout editor: current entries on the left, searchable map items on the right.
+    /// Clicking an item toggles its def in the loadout; instances are only shown, never stored.
+    /// </summary>
+    public class Window_CombatLoadout : Window
+    {
+        private const float RowHeight = 30f;
+
+        private readonly Pawn pawn;
+        private readonly QuickSearchWidget search = new QuickSearchWidget();
+        private readonly List<ItemRow> rows = new List<ItemRow>();
+
+        private Vector2 loadoutScroll;
+        private Vector2 itemScroll;
+        private string presetName = "";
+
+        public override Vector2 InitialSize => new Vector2(960f, 620f);
+
+        public Window_CombatLoadout(Pawn pawn)
+        {
+            this.pawn = pawn;
+            doCloseX = true;
+            doCloseButton = true;
+            closeOnClickedOutside = false;
+            absorbInputAroundWindow = true;
+            onlyOneOfTypeAllowed = true;
+            preventCameraMotion = false;
+            search.inactiveTextColor = new Color(1f, 1f, 1f, 0.5f);
+        }
+
+        public override void PostOpen()
+        {
+            base.PostOpen();
+            RebuildRows();
+        }
+
+        public override void DoWindowContents(Rect inRect)
+        {
+            if (pawn == null || pawn.Dead || pawn.Map == null)
+            {
+                Close();
+                return;
+            }
+
+            GameComponent_CombatLoadouts component = GameComponent_CombatLoadouts.Instance;
+            if (component == null)
+            {
+                Close();
+                return;
+            }
+
+            PawnLoadout loadout = component.GetOrCreateLoadout(pawn);
+
+            Rect header = new Rect(inRect.x, inRect.y, inRect.width, 34f);
+            using (new TextBlock(GameFont.Medium, TextAnchor.MiddleLeft, true, null))
+            {
+                Widgets.Label(header, "CombatLoadouts_WindowTitle".Translate(pawn.LabelShortCap));
+            }
+
+            Rect body = new Rect(inRect.x, header.yMax + 4f, inRect.width, inRect.height - header.height - 8f);
+            float leftWidth = Mathf.Clamp(body.width * 0.38f, 300f, 420f);
+            Rect leftRect = new Rect(body.x, body.y, leftWidth, body.height);
+            Rect rightRect = new Rect(leftRect.xMax + 10f, body.y, body.width - leftWidth - 10f, body.height);
+
+            DrawLoadoutPanel(leftRect, component, loadout);
+            DrawItemsPanel(rightRect, loadout);
+        }
+
+        private void DrawLoadoutPanel(Rect rect, GameComponent_CombatLoadouts component, PawnLoadout loadout)
+        {
+            Widgets.DrawMenuSection(rect);
+            Rect inner = rect.ContractedBy(8f);
+
+            Widgets.Label(new Rect(inner.x, inner.y, inner.width, 24f), "CombatLoadouts_LoadoutHeader".Translate());
+
+            Rect presetsRect = new Rect(inner.x, inner.yMax - 92f, inner.width, 92f);
+            Rect listRect = new Rect(inner.x, inner.y + 26f, inner.width, presetsRect.y - inner.y - 32f);
+
+            int removeIndex = -1;
+            Rect view = new Rect(0f, 0f, listRect.width - 18f,
+                Mathf.Max((loadout.entries.Count + 1) * RowHeight, listRect.height - 2f));
+
+            Widgets.BeginScrollView(listRect, ref loadoutScroll, view);
+            float y = 0f;
+
+            if (!loadout.HasAnyItems)
+            {
+                using (new TextBlock(GameFont.Small))
+                {
+                    Widgets.Label(new Rect(0f, 0f, view.width, 44f), "CombatLoadouts_LoadoutEmpty".Translate());
+                }
+                y += 44f;
+            }
+
+            for (int i = 0; i < loadout.entries.Count; i++)
+            {
+                LoadoutEntry entry = loadout.entries[i];
+                if (entry?.def == null)
+                {
+                    continue;
+                }
+
+                Rect row = new Rect(0f, y, view.width, RowHeight - 2f);
+                if (i % 2 == 0)
+                {
+                    Widgets.DrawAltRect(row);
+                }
+
+                Widgets.ThingIcon(new Rect(row.x + 2f, row.y + 3f, 22f, 22f), entry.def);
+
+                using (new TextBlock(GameFont.Small, TextAnchor.MiddleLeft, true, null))
+                {
+                    Widgets.Label(new Rect(row.x + 28f, row.y, row.width - 58f, row.height), entry.def.LabelCap);
+                }
+
+                if (Widgets.ButtonImage(new Rect(row.xMax - 26f, row.y + 5f, 20f, 20f), TexButton.Delete))
+                {
+                    removeIndex = i;
+                }
+                y += RowHeight;
+            }
+
+            Widgets.EndScrollView();
+
+            if (removeIndex >= 0 && removeIndex < loadout.entries.Count)
+            {
+                loadout.entries.RemoveAt(removeIndex);
+                RebuildRows();
+            }
+
+            DrawPresets(presetsRect, component, loadout);
+        }
+
+        private void DrawPresets(Rect rect, GameComponent_CombatLoadouts component, PawnLoadout loadout)
+        {
+            Widgets.Label(new Rect(rect.x, rect.y, rect.width, 22f), "CombatLoadouts_PresetsHeader".Translate());
+
+            float saveWidth = 64f;
+            Rect nameRect = new Rect(rect.x, rect.y + 24f, rect.width - saveWidth - 4f, 26f);
+            presetName = Widgets.TextField(nameRect, presetName);
+
+            if (Widgets.ButtonText(new Rect(nameRect.xMax + 4f, nameRect.y, saveWidth, 26f),
+                    "CombatLoadouts_SavePreset".Translate()))
+            {
+                string name = presetName.NullOrEmpty()
+                    ? "Preset " + (component.AllPresets.Count + 1)
+                    : presetName.Trim();
+                component.SavePreset(name, loadout);
+                presetName = name;
+                Messages.Message("CombatLoadouts_MsgPresetSaved".Translate(name),
+                    MessageTypeDefOf.TaskCompletion, false);
+            }
+
+            if (Widgets.ButtonText(new Rect(rect.x, nameRect.yMax + 6f, rect.width, 28f),
+                    "CombatLoadouts_ApplyPreset".Translate()))
+            {
+                List<FloatMenuOption> options = new List<FloatMenuOption>();
+                if (component.AllPresets.Count == 0)
+                {
+                    options.Add(new FloatMenuOption("CombatLoadouts_NoPresets".Translate(), null));
+                }
+                else
+                {
+                    for (int i = 0; i < component.AllPresets.Count; i++)
+                    {
+                        string preset = component.AllPresets[i].name;
+                        options.Add(new FloatMenuOption(preset, () =>
+                        {
+                            component.ApplyPreset(preset, loadout);
+                            RebuildRows();
+                        }));
+                    }
+                }
+                Find.WindowStack.Add(new FloatMenu(options));
+            }
+        }
+
+        private void DrawItemsPanel(Rect rect, PawnLoadout loadout)
+        {
+            Widgets.DrawMenuSection(rect);
+            Rect inner = rect.ContractedBy(8f);
+
+            Widgets.Label(new Rect(inner.x, inner.y, inner.width, 24f), "CombatLoadouts_ItemsHeader".Translate());
+            using (new TextBlock(GameFont.Tiny))
+            {
+                Widgets.Label(new Rect(inner.x, inner.y + 21f, inner.width, 18f),
+                    "CombatLoadouts_AddHint".Translate());
+            }
+
+            Rect searchRect = new Rect(inner.x, inner.y + 41f, inner.width, 26f);
+            search.OnGUI(searchRect, RebuildRows);
+
+            Rect listRect = new Rect(inner.x, searchRect.yMax + 6f, inner.width, inner.yMax - searchRect.yMax - 6f);
+
+            if (rows.Count == 0)
+            {
+                string label = search.filter.Active
+                    ? "CombatLoadouts_NoItemsMatch".Translate()
+                    : "CombatLoadouts_NoItemsOnMap".Translate();
+                Widgets.Label(listRect, label);
+                return;
+            }
+
+            Rect view = new Rect(0f, 0f, listRect.width - 18f, Mathf.Max(rows.Count * RowHeight, listRect.height - 2f));
+            Widgets.BeginScrollView(listRect, ref itemScroll, view);
+            float y = 0f;
+
+            for (int i = 0; i < rows.Count; i++)
+            {
+                ItemRow row = rows[i];
+                Rect rowRect = new Rect(0f, y, view.width, RowHeight - 2f);
+                Widgets.DrawHighlightIfMouseover(rowRect);
+
+                if (row.thing != null)
+                {
+                    Widgets.ThingIcon(new Rect(rowRect.x + 2f, rowRect.y + 3f, 22f, 22f), row.thing);
+                }
+                else
+                {
+                    Widgets.ThingIcon(new Rect(rowRect.x + 2f, rowRect.y + 3f, 22f, 22f), row.def);
+                }
+
+                LoadoutEntry entry = loadout.Find(row.def);
+                bool inLoadout = entry != null;
+                bool available = row.thing != null || inLoadout;
+
+                Color oldColor = GUI.color;
+                if (!available)
+                {
+                    GUI.color = new Color(1f, 1f, 1f, 0.45f);
+                }
+
+                using (new TextBlock(GameFont.Small, TextAnchor.MiddleLeft, true, null))
+                {
+                    Widgets.Label(new Rect(rowRect.x + 28f, rowRect.y, rowRect.width - 160f, rowRect.height),
+                        row.def.LabelCap);
+                }
+
+                using (new TextBlock(GameFont.Tiny, TextAnchor.MiddleRight, true, null))
+                {
+                    Widgets.Label(new Rect(rowRect.xMax - 132f, rowRect.y, 100f, rowRect.height), StatusText(row));
+                }
+
+                GUI.color = oldColor;
+
+                Rect buttonRect = new Rect(rowRect.xMax - 28f, rowRect.y + 5f, 26f, 20f);
+                if (Widgets.ButtonImage(buttonRect, inLoadout ? TexButton.Minus : TexButton.Plus))
+                {
+                    ToggleEntry(loadout, row);
+                }
+                else if (Widgets.ButtonInvisible(rowRect))
+                {
+                    ToggleEntry(loadout, row);
+                }
+
+                if (row.reason != null && !inLoadout)
+                {
+                    TooltipHandler.TipRegion(rowRect, row.reason);
+                }
+
+                y += RowHeight;
+            }
+
+            Widgets.EndScrollView();
+        }
+
+        private string StatusText(ItemRow row)
+        {
+            LoadoutEntry entry = GameComponent_CombatLoadouts.Instance?.GetLoadout(pawn)?.Find(row.def);
+            if (entry != null)
+            {
+                return LoadoutResolver.IsSatisfied(pawn, entry)
+                    ? (entry.slot == LoadoutSlot.Apparel
+                        ? "CombatLoadouts_StatusWorn".Translate()
+                        : "CombatLoadouts_StatusEquipped".Translate())
+                    : "";
+            }
+            return row.thing == null ? "CombatLoadouts_StatusNoInstance".Translate() : "";
+        }
+
+        private void ToggleEntry(PawnLoadout loadout, ItemRow row)
+        {
+            bool added = loadout.Toggle(row.def, row.slot);
+            if (!added)
+            {
+                // Removing an entry should not leave forced apparel behind on the pawn.
+                List<Apparel> worn = pawn.apparel?.WornApparel;
+                if (worn != null)
+                {
+                    for (int i = 0; i < worn.Count; i++)
+                    {
+                        if (worn[i].def == row.def)
+                        {
+                            pawn.outfits?.forcedHandler?.SetForced(worn[i], false);
+                        }
+                    }
+                }
+            }
+            RebuildRows();
+        }
+
+        private void RebuildRows()
+        {
+            rows.Clear();
+            Map map = pawn?.Map;
+            if (map == null)
+            {
+                return;
+            }
+
+            HashSet<ThingDef> seen = new HashSet<ThingDef>();
+            List<Thing> all = map.listerThings.AllThings;
+            for (int i = 0; i < all.Count; i++)
+            {
+                Thing thing = all[i];
+                if (thing == null || thing.Destroyed || !thing.Spawned)
+                {
+                    continue;
+                }
+
+                ThingDef def = thing.def;
+                if (!def.IsApparel && !def.IsWeapon)
+                {
+                    continue;
+                }
+                if (!seen.Add(def))
+                {
+                    continue;
+                }
+                if (!search.filter.Matches(def.label))
+                {
+                    continue;
+                }
+
+                LoadoutSlot slot = def.IsApparel ? LoadoutSlot.Apparel : LoadoutSlot.Weapon;
+                Thing best = LoadoutResolver.FindBest(pawn, def, slot, out string reason);
+                rows.Add(new ItemRow
+                {
+                    def = def,
+                    thing = best,
+                    slot = slot,
+                    reason = reason
+                });
+            }
+
+            rows.Sort((a, b) => string.Compare(a.def.label, b.def.label, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private class ItemRow
+        {
+            public ThingDef def;
+            public Thing thing;
+            public LoadoutSlot slot;
+            public string reason;
+        }
+    }
+}
