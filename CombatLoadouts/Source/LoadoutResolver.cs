@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using RimWorld;
+using UnityEngine;
 using Verse;
 using Verse.AI;
 
@@ -192,13 +193,31 @@ namespace CombatLoadouts
                 return false;
             }
 
-            ApparelPolicy policy = pawn.outfits?.CurrentApparelPolicy;
-            if (policy != null && !policy.filter.Allows(apparel))
+            if (!PassesDurabilityRule(pawn, apparel))
             {
                 reason = "CombatLoadouts_ReasonPolicy".Translate();
                 return false;
             }
             return true;
+        }
+
+        /// <summary>
+        /// Loadout apparel only respects the apparel policy's hit-point range: the policy's def
+        /// allowlist and quality range are deliberately ignored, so combat gear can be worn
+        /// even when the pawn's everyday policy is work clothes only.
+        /// Mirrors the hit-point half of ThingFilter.Allows(Thing).
+        /// </summary>
+        private static bool PassesDurabilityRule(Pawn pawn, Apparel apparel)
+        {
+            ThingFilter filter = pawn.outfits?.CurrentApparelPolicy?.filter;
+            if (filter == null || apparel.def == null || !apparel.def.useHitPoints || apparel.MaxHitPoints <= 0)
+            {
+                return true;
+            }
+
+            float percent = (float)apparel.HitPoints / (float)apparel.MaxHitPoints;
+            percent = GenMath.RoundedHundredth(percent);
+            return filter.AllowedHitPointsPercents.IncludesEpsilon(Mathf.Clamp01(percent));
         }
 
         private static bool IsUsableWeapon(Pawn pawn, ThingWithComps weapon, out string reason)
