@@ -8,21 +8,11 @@ using Verse.AI;
 namespace CombatLoadouts
 {
     /// <summary>Builds the per-pawn gizmos: one equip/unequip toggle and one "edit" button.</summary>
+    [StaticConstructorOnStartup]
     public static class PawnGizmos
     {
-        private static Texture2D toggleIcon;
-
-        private static Texture2D ToggleIcon
-        {
-            get
-            {
-                if (toggleIcon == null)
-                {
-                    toggleIcon = ContentFinder<Texture2D>.Get("UI/Commands/LoadoutToggle", false);
-                }
-                return toggleIcon;
-            }
-        }
+        private static readonly Texture2D ToggleIcon =
+            ContentFinder<Texture2D>.Get("UI/Commands/LoadoutToggle");
 
         public static IEnumerable<Gizmo> GetGizmos(Pawn pawn)
         {
