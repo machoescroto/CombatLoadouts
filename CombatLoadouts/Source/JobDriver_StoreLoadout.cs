@@ -17,6 +17,13 @@ namespace CombatLoadouts
         private IntVec3 destCell = IntVec3.Invalid;
         private IHaulDestination destination;
         private bool retriedDestination;
+        private bool displacedHaulMode;
+
+        public override void ExposeData()
+        {
+            base.ExposeData();
+            Scribe_Values.Look(ref displacedHaulMode, "displacedHaulMode");
+        }
 
         public override bool TryMakePreToilReservations(bool errorOnFailed)
         {
@@ -37,6 +44,7 @@ namespace CombatLoadouts
             // Explicit queue: used by the equip job to haul displaced gear away.
             if (job.targetQueueA != null && job.targetQueueA.Count > 0)
             {
+                displacedHaulMode = true;
                 for (int i = 0; i < job.targetQueueA.Count; i++)
                 {
                     Thing queued = job.targetQueueA[i].Thing;
@@ -300,7 +308,34 @@ namespace CombatLoadouts
         private void Finish()
         {
             current = null;
+            if (!displacedHaulMode)
+            {
+                QueueRestoreJob();
+            }
             ReadyForNextToil();
+        }
+
+        /// <summary>
+        /// After a real unequip, fetch and put back on whatever the loadout displaced
+        /// (the pawn's own clothes and weapon), so it ends up dressed as it was before.
+        /// </summary>
+        private void QueueRestoreJob()
+        {
+            PawnLoadout loadout = GameComponent_CombatLoadouts.Instance?.GetLoadout(pawn);
+            List<Thing> restore = loadout?.TakeRestorableGear(pawn);
+            if (restore == null || restore.Count == 0)
+            {
+                return;
+            }
+
+            Job job = JobMaker.MakeJob(CombatLoadoutsDefOf.CombatLoadouts_Equip);
+            job.playerForced = true;
+            job.targetQueueA = new List<LocalTargetInfo>();
+            for (int i = 0; i < restore.Count; i++)
+            {
+                job.targetQueueA.Add(restore[i]);
+            }
+            pawn.jobs.jobQueue.EnqueueLast(job, JobTag.Misc);
         }
     }
 }

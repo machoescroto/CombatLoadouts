@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using RimWorld;
 using Verse;
+using Verse.AI;
 
 namespace CombatLoadouts
 {
@@ -49,14 +51,29 @@ namespace CombatLoadouts
         public Pawn pawn;
         public List<LoadoutEntry> entries = new List<LoadoutEntry>();
 
+        /// <summary>
+        /// Gear that the loadout displaced from the pawn (work clothes, old weapon).
+        /// References are kept so the exact items can be put back on after unequipping.
+        /// </summary>
+        public List<Thing> displacedGear = new List<Thing>();
+
         public void ExposeData()
         {
             Scribe_References.Look(ref pawn, "pawn");
             Scribe_Collections.Look(ref entries, "entries", LookMode.Deep);
+            Scribe_Collections.Look(ref displacedGear, "displacedGear", LookMode.Reference);
 
-            if (Scribe.mode == LoadSaveMode.PostLoadInit && entries == null)
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
-                entries = new List<LoadoutEntry>();
+                if (entries == null)
+                {
+                    entries = new List<LoadoutEntry>();
+                }
+                if (displacedGear == null)
+                {
+                    displacedGear = new List<Thing>();
+                }
+                displacedGear.RemoveAll(t => t == null || t.Destroyed);
             }
         }
 
@@ -131,6 +148,80 @@ namespace CombatLoadouts
         }
 
         public bool HasAnyItems => entries != null && entries.Count > 0;
+
+        /// <summary>Remembers a piece of gear the loadout displaced, for restoring later.</summary>
+        public void RememberDisplaced(Thing thing)
+        {
+            if (thing == null || thing.Destroyed)
+            {
+                return;
+            }
+            if (displacedGear == null)
+            {
+                displacedGear = new List<Thing>();
+            }
+            if (!displacedGear.Contains(thing))
+            {
+                displacedGear.Add(thing);
+            }
+        }
+
+        /// <summary>Forgets a displaced item (used when it is put back on). True if it was remembered.</summary>
+        public bool ForgetDisplaced(Thing thing)
+        {
+            if (thing == null || displacedGear == null)
+            {
+                return false;
+            }
+            return displacedGear.Remove(thing);
+        }
+
+        /// <summary>
+        /// Displaced items that can be fetched and put back on right now: spawned, reachable,
+        /// not forbidden and not already worn. Destroyed or already-worn entries are pruned.
+        /// </summary>
+        public List<Thing> TakeRestorableGear(Pawn owner)
+        {
+            List<Thing> result = new List<Thing>();
+            if (displacedGear == null || owner?.Map == null)
+            {
+                return result;
+            }
+
+            for (int i = displacedGear.Count - 1; i >= 0; i--)
+            {
+                Thing thing = displacedGear[i];
+                if (thing == null || thing.Destroyed)
+                {
+                    displacedGear.RemoveAt(i);
+                    continue;
+                }
+                if (thing is Apparel apparel && apparel.Wearer == owner)
+                {
+                    displacedGear.RemoveAt(i);
+                    continue;
+                }
+                if (thing is ThingWithComps equipment && owner.equipment?.Primary == equipment)
+                {
+                    displacedGear.RemoveAt(i);
+                    continue;
+                }
+                if (!thing.Spawned || thing.Map != owner.Map)
+                {
+                    continue;
+                }
+                if (thing.IsForbidden(owner))
+                {
+                    continue;
+                }
+                if (!owner.CanReach(thing, PathEndMode.ClosestTouch, Danger.Deadly))
+                {
+                    continue;
+                }
+                result.Add(thing);
+            }
+            return result;
+        }
     }
 
     public class LoadoutPreset : IExposable

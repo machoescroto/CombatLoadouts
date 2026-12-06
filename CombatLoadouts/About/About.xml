@@ -14,7 +14,7 @@ Give a colonist a combat loadout (armour and a weapon, drawn from the items that
 Features:
 - By-def loadouts: any item of that type can satisfy the loadout.
 - Apparel only respects the durability range of the pawn's apparel policy, so a work-clothes policy does not block combat armour.
-- Displaced work clothes are moved into the pawn's inventory and can be hauled away.
+- Displaced work clothes are remembered and put back on after unequipping.
 - Named presets reusable across colonists.
 - No new buildings, no DLC requirement.
 

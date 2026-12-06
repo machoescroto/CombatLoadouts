@@ -121,12 +121,16 @@ namespace CombatLoadouts
             pawn.jobs.jobQueue.EnqueueLast(store, JobTag.Misc);
         }
 
+        private PawnLoadout CurrentLoadout => GameComponent_CombatLoadouts.Instance?.GetLoadout(pawn);
+
         private void WearApparel(Apparel apparel)
         {
             if (apparel == null || apparel.Destroyed)
             {
                 return;
             }
+
+            PawnLoadout loadout = CurrentLoadout;
 
             // Move conflicting apparel out of the way ourselves, so it does not hit the ground.
             List<Apparel> worn = pawn.apparel.WornApparel;
@@ -142,6 +146,9 @@ namespace CombatLoadouts
                     continue;
                 }
 
+                // Remember what we take off, so unequipping can put it back on.
+                loadout?.RememberDisplaced(current);
+
                 if (!pawn.apparel.TryMoveToInventory(current))
                 {
                     // TryMoveToInventory removes the apparel even when the add fails, so make
@@ -154,7 +161,14 @@ namespace CombatLoadouts
             }
 
             pawn.apparel.Wear(apparel, dropReplacedApparel: false);
-            pawn.outfits?.forcedHandler?.SetForced(apparel, true);
+
+            // Gear put back on after an unequip is not forced: the pawn's apparel policy keeps
+            // managing it as before the loadout existed.
+            bool restored = loadout != null && loadout.ForgetDisplaced(apparel);
+            if (!restored)
+            {
+                pawn.outfits?.forcedHandler?.SetForced(apparel, true);
+            }
         }
 
         private void EquipWeapon(ThingWithComps weapon)
@@ -164,9 +178,11 @@ namespace CombatLoadouts
                 return;
             }
 
+            PawnLoadout loadout = CurrentLoadout;
             ThingWithComps oldWeapon = pawn.equipment.Primary;
             if (oldWeapon != null && oldWeapon != weapon)
             {
+                loadout?.RememberDisplaced(oldWeapon);
                 pawn.equipment.Remove(oldWeapon);
                 if (!pawn.inventory.innerContainer.TryAdd(oldWeapon))
                 {
@@ -185,6 +201,7 @@ namespace CombatLoadouts
 
             pawn.equipment.MakeRoomFor(weapon);
             pawn.equipment.AddEquipment(weapon);
+            loadout?.ForgetDisplaced(weapon);
             weapon.def.soundInteract?.PlayOneShot(new TargetInfo(pawn.Position, pawn.Map));
         }
     }
