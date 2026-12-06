@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using RimWorld;
 using Verse;
 using Verse.AI;
-using Verse.Sound;
 
 namespace CombatLoadouts
 {
@@ -91,6 +90,13 @@ namespace CombatLoadouts
 
         private void QueueDisplacedHaul()
         {
+            // A drafted pawn should stay at its post, not walk off to a stockpile. The gear
+            // stays in the inventory and the unequip job puts it back on later.
+            if (pawn.Drafted)
+            {
+                return;
+            }
+
             List<Thing> displaced = new List<Thing>();
             ThingOwner inventory = pawn.inventory?.innerContainer;
             if (inventory == null)
@@ -125,91 +131,12 @@ namespace CombatLoadouts
 
         private void WearApparel(Apparel apparel)
         {
-            if (apparel == null || apparel.Destroyed)
-            {
-                return;
-            }
-
-            PawnLoadout loadout = CurrentLoadout;
-
-            // Move conflicting apparel out of the way ourselves, so it does not hit the ground.
-            List<Apparel> worn = pawn.apparel.WornApparel;
-            for (int i = worn.Count - 1; i >= 0; i--)
-            {
-                Apparel current = worn[i];
-                if (current == apparel)
-                {
-                    continue;
-                }
-                if (ApparelUtility.CanWearTogether(apparel.def, current.def, pawn.RaceProps.body))
-                {
-                    continue;
-                }
-
-                // Remember what we take off, so unequipping can put it back on.
-                loadout?.RememberDisplaced(current);
-                loadout?.ForgetApplied(current);
-
-                if (!pawn.apparel.TryMoveToInventory(current))
-                {
-                    // TryMoveToInventory removes the apparel even when the add fails, so make
-                    // sure it always lands somewhere.
-                    if (!current.Spawned)
-                    {
-                        GenPlace.TryPlaceThing(current, pawn.PositionHeld, pawn.MapHeld, ThingPlaceMode.Near);
-                    }
-                }
-            }
-
-            pawn.apparel.Wear(apparel, dropReplacedApparel: false);
-
-            // Gear put back on after an unequip is not forced: the pawn's apparel policy keeps
-            // managing it as before the loadout existed.
-            bool restored = loadout != null && loadout.ForgetDisplaced(apparel);
-            if (!restored)
-            {
-                pawn.outfits?.forcedHandler?.SetForced(apparel, true);
-                loadout?.RememberApplied(apparel);
-            }
+            GearUtility.WearApparel(pawn, apparel, CurrentLoadout, force: true);
         }
 
         private void EquipWeapon(ThingWithComps weapon)
         {
-            if (weapon == null || weapon.Destroyed)
-            {
-                return;
-            }
-
-            PawnLoadout loadout = CurrentLoadout;
-            ThingWithComps oldWeapon = pawn.equipment.Primary;
-            if (oldWeapon != null && oldWeapon != weapon)
-            {
-                loadout?.RememberDisplaced(oldWeapon);
-                loadout?.ForgetApplied(oldWeapon);
-                pawn.equipment.Remove(oldWeapon);
-                if (!pawn.inventory.innerContainer.TryAdd(oldWeapon))
-                {
-                    GenPlace.TryPlaceThing(oldWeapon, pawn.PositionHeld, pawn.MapHeld, ThingPlaceMode.Near);
-                }
-            }
-
-            if (weapon.Spawned)
-            {
-                weapon.DeSpawn();
-            }
-            else if (weapon.ParentHolder is ThingOwner owner)
-            {
-                owner.Remove(weapon);
-            }
-
-            pawn.equipment.MakeRoomFor(weapon);
-            pawn.equipment.AddEquipment(weapon);
-            bool restored = loadout != null && loadout.ForgetDisplaced(weapon);
-            if (!restored)
-            {
-                loadout?.RememberApplied(weapon);
-            }
-            weapon.def.soundInteract?.PlayOneShot(new TargetInfo(pawn.Position, pawn.Map));
+            GearUtility.EquipWeapon(pawn, weapon, CurrentLoadout);
         }
     }
 }

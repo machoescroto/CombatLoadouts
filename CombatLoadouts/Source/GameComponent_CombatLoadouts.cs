@@ -248,5 +248,16 @@ namespace CombatLoadouts
             }
             return loadout.name;
         }
+
+        public void DeletePreset(string name)
+        {
+            for (int i = AllPresets.Count - 1; i >= 0; i--)
+            {
+                if (AllPresets[i].name == name)
+                {
+                    AllPresets.RemoveAt(i);
+                }
+            }
+        }
     }
 }

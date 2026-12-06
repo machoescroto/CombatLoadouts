@@ -6,23 +6,49 @@ using Verse.AI;
 namespace CombatLoadouts
 {
     /// <summary>
-    /// Removes the loadout items the pawn is wearing/carrying, then walks them to storage and
-    /// puts them away. Nothing is dropped on the spot: if an item has no destination the job is
-    /// cancelled before anything is removed.
+    /// Removes the loadout gear the pawn is wearing/carrying, walks it to storage, puts it away,
+    /// and finally puts the gear the loadout displaced back on. Nothing is dropped on the spot:
+    /// if an item has no destination the job is cancelled before anything is removed.
     /// </summary>
     public class JobDriver_StoreLoadout : JobDriver
     {
-        private readonly List<Thing> pending = new List<Thing>();
+        private List<Thing> pending = new List<Thing>();
         private Thing current;
         private IntVec3 destCell = IntVec3.Invalid;
         private IHaulDestination destination;
         private bool retriedDestination;
         private bool displacedHaulMode;
 
+        private List<Thing> restoreQueue = new List<Thing>();
+        private int restoreIndex;
+        private Thing restoreTarget;
+        private bool restorePhase;
+
         public override void ExposeData()
         {
             base.ExposeData();
             Scribe_Values.Look(ref displacedHaulMode, "displacedHaulMode");
+            Scribe_Values.Look(ref retriedDestination, "retriedDestination");
+            Scribe_Values.Look(ref restorePhase, "restorePhase");
+            Scribe_Values.Look(ref restoreIndex, "restoreIndex");
+            Scribe_Collections.Look(ref pending, "pending", LookMode.Reference);
+            Scribe_Collections.Look(ref restoreQueue, "restoreQueue", LookMode.Reference);
+            Scribe_References.Look(ref current, "current");
+            Scribe_References.Look(ref restoreTarget, "restoreTarget");
+
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
+                if (pending == null)
+                {
+                    pending = new List<Thing>();
+                }
+                if (restoreQueue == null)
+                {
+                    restoreQueue = new List<Thing>();
+                }
+                pending.RemoveAll(t => t == null || t.Destroyed);
+                restoreQueue.RemoveAll(t => t == null || t.Destroyed);
+            }
         }
 
         public override bool TryMakePreToilReservations(bool errorOnFailed)
@@ -123,6 +149,19 @@ namespace CombatLoadouts
                 }
             }
 
+            // Gear already taken off by an earlier (interrupted) unequip: finish storing it.
+            for (int i = 0; i < loadoutGear.Count; i++)
+            {
+                Thing held = loadoutGear[i];
+                if (held != null && !held.Destroyed
+                    && pawn.inventory.innerContainer.Contains(held)
+                    && !pending.Contains(held))
+                {
+                    loadout.ForgetApplied(held);
+                    pending.Add(held);
+                }
+            }
+
             if (pending.Count == 0)
             {
                 EndJobWith(JobCondition.Incompletable);
@@ -171,13 +210,38 @@ namespace CombatLoadouts
                 PlaceCurrent();
             }
 
-            Finish();
+            BeginRestoreOrFinish();
         }
 
         private void TickStore()
         {
+            if (restoreTarget != null)
+            {
+                TickRestore();
+                return;
+            }
+
             if (current == null)
             {
+                return;
+            }
+
+            // After a reload the destination is not scribed: recompute it.
+            if (!destCell.IsValid && destination == null)
+            {
+                if (!TryAssignDestination(current))
+                {
+                    DropCurrent();
+                    BeginNextItem();
+                    return;
+                }
+                if (destCell.IsValid)
+                {
+                    pawn.pather.StartPath(destCell, PathEndMode.ClosestTouch);
+                    return;
+                }
+                PlaceCurrent();
+                BeginNextItem();
                 return;
             }
 
@@ -215,6 +279,141 @@ namespace CombatLoadouts
                 pawn.pather.StopDead();
                 DropCurrent();
                 BeginNextItem();
+            }
+        }
+
+        private void TickRestore()
+        {
+            if (restoreTarget == null)
+            {
+                return;
+            }
+            if (restoreTarget.Destroyed)
+            {
+                restoreTarget = null;
+                NextRestoreTarget();
+                return;
+            }
+            if (!restoreTarget.Spawned)
+            {
+                // Picked up while walking: put it on directly.
+                ApplyRestore();
+                NextRestoreTarget();
+                return;
+            }
+            if (pawn.pather.Moving)
+            {
+                return;
+            }
+
+            if (pawn.Position.InHorDistOf(restoreTarget.PositionHeld, 1.9f))
+            {
+                pawn.pather.StopDead();
+                ApplyRestore();
+            }
+            else
+            {
+                pawn.pather.StopDead();
+                if (!pawn.CanReach(restoreTarget, PathEndMode.ClosestTouch, Danger.Deadly))
+                {
+                    restoreTarget = null;
+                }
+                else
+                {
+                    pawn.pather.StartPath(restoreTarget.PositionHeld, PathEndMode.ClosestTouch);
+                    if (pawn.pather.Moving)
+                    {
+                        return;
+                    }
+                    restoreTarget = null;
+                }
+            }
+            NextRestoreTarget();
+        }
+
+        private void BeginRestoreOrFinish()
+        {
+            if (displacedHaulMode)
+            {
+                Finish();
+                return;
+            }
+
+            if (!restorePhase)
+            {
+                restorePhase = true;
+                restoreQueue.Clear();
+                PawnLoadout loadout = GameComponent_CombatLoadouts.Instance?.GetLoadout(pawn);
+                List<Thing> restorable = loadout?.TakeRestorableGear(pawn);
+                if (restorable != null)
+                {
+                    restoreQueue.AddRange(restorable);
+                }
+                restoreIndex = 0;
+            }
+
+            NextRestoreTarget();
+        }
+
+        private void NextRestoreTarget()
+        {
+            while (restoreIndex < restoreQueue.Count)
+            {
+                Thing thing = restoreQueue[restoreIndex++];
+                if (thing == null || thing.Destroyed)
+                {
+                    continue;
+                }
+                if (thing is Apparel alreadyWorn && alreadyWorn.Wearer == pawn)
+                {
+                    continue;
+                }
+                if (pawn.equipment?.Primary == thing)
+                {
+                    continue;
+                }
+
+                restoreTarget = thing;
+
+                if (thing.ParentHolder is Pawn_InventoryTracker inventory && inventory.pawn == pawn)
+                {
+                    ApplyRestore();
+                    continue;
+                }
+                if (thing.Spawned && thing.Map == pawn.MapHeld)
+                {
+                    pawn.pather.StartPath(thing.PositionHeld, PathEndMode.ClosestTouch);
+                    return;
+                }
+
+                // Inside another container or on another map: leave it for next time.
+                restoreTarget = null;
+            }
+
+            Finish();
+        }
+
+        private void ApplyRestore()
+        {
+            Thing thing = restoreTarget;
+            restoreTarget = null;
+            if (thing == null || thing.Destroyed)
+            {
+                return;
+            }
+
+            PawnLoadout loadout = GameComponent_CombatLoadouts.Instance?.GetLoadout(pawn);
+            if (thing is Apparel apparel)
+            {
+                GearUtility.WearApparel(pawn, apparel, loadout, force: false);
+            }
+            else if (thing is ThingWithComps equipment && thing.def.IsWeapon)
+            {
+                GearUtility.EquipWeapon(pawn, equipment, loadout);
+            }
+            else
+            {
+                loadout?.ForgetDisplaced(thing);
             }
         }
 
@@ -314,34 +513,8 @@ namespace CombatLoadouts
         private void Finish()
         {
             current = null;
-            if (!displacedHaulMode)
-            {
-                QueueRestoreJob();
-            }
+            restoreTarget = null;
             ReadyForNextToil();
-        }
-
-        /// <summary>
-        /// After a real unequip, fetch and put back on whatever the loadout displaced
-        /// (the pawn's own clothes and weapon), so it ends up dressed as it was before.
-        /// </summary>
-        private void QueueRestoreJob()
-        {
-            PawnLoadout loadout = GameComponent_CombatLoadouts.Instance?.GetLoadout(pawn);
-            List<Thing> restore = loadout?.TakeRestorableGear(pawn);
-            if (restore == null || restore.Count == 0)
-            {
-                return;
-            }
-
-            Job job = JobMaker.MakeJob(CombatLoadoutsDefOf.CombatLoadouts_Equip);
-            job.playerForced = true;
-            job.targetQueueA = new List<LocalTargetInfo>();
-            for (int i = 0; i < restore.Count; i++)
-            {
-                job.targetQueueA.Add(restore[i]);
-            }
-            pawn.jobs.jobQueue.EnqueueLast(job, JobTag.Misc);
         }
     }
 }

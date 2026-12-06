@@ -247,18 +247,26 @@ namespace CombatLoadouts
                     displacedGear.RemoveAt(i);
                     continue;
                 }
-                if (!thing.Spawned || thing.Map != owner.Map)
+
+                bool inInventory = thing.ParentHolder is Pawn_InventoryTracker inventory
+                    && inventory.pawn == owner;
+
+                if (!inInventory)
                 {
-                    continue;
+                    if (!thing.Spawned || thing.Map != owner.Map)
+                    {
+                        continue;
+                    }
+                    if (thing.IsForbidden(owner))
+                    {
+                        continue;
+                    }
+                    if (!owner.CanReach(thing, PathEndMode.ClosestTouch, Danger.Deadly))
+                    {
+                        continue;
+                    }
                 }
-                if (thing.IsForbidden(owner))
-                {
-                    continue;
-                }
-                if (!owner.CanReach(thing, PathEndMode.ClosestTouch, Danger.Deadly))
-                {
-                    continue;
-                }
+
                 result.Add(thing);
             }
             return result;

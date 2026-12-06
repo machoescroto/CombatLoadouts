@@ -195,8 +195,8 @@ namespace CombatLoadouts
                     MessageTypeDefOf.TaskCompletion, false);
             }
 
-            if (Widgets.ButtonText(new Rect(rect.x, nameRect.yMax + 6f, rect.width, 28f),
-                    "CombatLoadouts_ApplyPreset".Translate()))
+            Rect applyRect = new Rect(rect.x, nameRect.yMax + 6f, rect.width - 26f, 28f);
+            if (Widgets.ButtonText(applyRect, "CombatLoadouts_ApplyPreset".Translate()))
             {
                 List<FloatMenuOption> options = new List<FloatMenuOption>();
                 if (component.AllPresets.Count == 0)
@@ -218,6 +218,37 @@ namespace CombatLoadouts
                 }
                 Find.WindowStack.Add(new FloatMenu(options));
             }
+
+            Rect deletePresetRect = new Rect(rect.xMax - 22f, applyRect.y + 3f, 22f, 22f);
+            if (Widgets.ButtonImage(deletePresetRect, TexButton.Delete))
+            {
+                OpenDeletePresetMenu(component);
+            }
+            TooltipHandler.TipRegion(deletePresetRect, "CombatLoadouts_DeletePresetDesc".Translate());
+        }
+
+        private void OpenDeletePresetMenu(GameComponent_CombatLoadouts component)
+        {
+            List<FloatMenuOption> options = new List<FloatMenuOption>();
+            if (component.AllPresets.Count == 0)
+            {
+                options.Add(new FloatMenuOption("CombatLoadouts_NoPresets".Translate(), null));
+            }
+            else
+            {
+                for (int i = 0; i < component.AllPresets.Count; i++)
+                {
+                    string preset = component.AllPresets[i].name;
+                    options.Add(new FloatMenuOption(preset, () =>
+                    {
+                        Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
+                            "CombatLoadouts_DeletePresetConfirm".Translate(preset),
+                            () => component.DeletePreset(preset),
+                            destructive: true));
+                    }));
+                }
+            }
+            Find.WindowStack.Add(new FloatMenu(options));
         }
 
         private void DrawItemsPanel(Rect rect, PawnLoadout loadout)

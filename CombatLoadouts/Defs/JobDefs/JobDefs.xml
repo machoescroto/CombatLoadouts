@@ -6,6 +6,7 @@
     <reportString>equipping a combat loadout.</reportString>
     <casualInterruptible>false</casualInterruptible>
     <suspendable>false</suspendable>
+    <playerInterruptible>false</playerInterruptible>
   </JobDef>
 
   <JobDef>
@@ -14,5 +15,6 @@
     <reportString>storing a combat loadout.</reportString>
     <casualInterruptible>false</casualInterruptible>
     <suspendable>false</suspendable>
+    <playerInterruptible>false</playerInterruptible>
   </JobDef>
 </Defs>

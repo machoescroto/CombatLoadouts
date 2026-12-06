@@ -282,9 +282,9 @@ namespace CombatLoadouts
                         applied.RemoveAt(i);
                         continue;
                     }
-                    if (!IsWornOrEquippedBy(pawn, thing))
+                    if (!IsStillOnPawn(pawn, thing))
                     {
-                        // No longer on the pawn (displaced, stored or dropped): stop tracking.
+                        // No longer worn, equipped or carried (stored or dropped): stop tracking.
                         applied.RemoveAt(i);
                         continue;
                     }
@@ -335,13 +335,19 @@ namespace CombatLoadouts
             return result;
         }
 
-        private static bool IsWornOrEquippedBy(Pawn pawn, Thing thing)
+        private static bool IsStillOnPawn(Pawn pawn, Thing thing)
         {
-            if (thing is Apparel apparel)
+            if (thing is Apparel apparel && apparel.Wearer == pawn)
             {
-                return apparel.Wearer == pawn;
+                return true;
             }
-            return pawn.equipment != null && pawn.equipment.Contains(thing);
+            if (pawn.equipment != null && pawn.equipment.Contains(thing))
+            {
+                return true;
+            }
+            // Removed but not stored yet (e.g. an interrupted unequip): still considered
+            // loadout gear so the job can be finished.
+            return pawn.inventory != null && pawn.inventory.innerContainer.Contains(thing);
         }
     }
 }
