@@ -23,6 +23,9 @@
   <CombatLoadouts_StatusWorn>worn</CombatLoadouts_StatusWorn>
   <CombatLoadouts_StatusEquipped>equipped</CombatLoadouts_StatusEquipped>
   <CombatLoadouts_StatusNoInstance>none available</CombatLoadouts_StatusNoInstance>
+  <CombatLoadouts_DeleteLoadoutDesc>Delete this colonist's loadout. The list and its name are removed; worn gear is not affected.</CombatLoadouts_DeleteLoadoutDesc>
+  <CombatLoadouts_DeleteLoadoutConfirm>Delete {0}'s loadout? Its item list and name will be removed. This cannot be undone.</CombatLoadouts_DeleteLoadoutConfirm>
+  <CombatLoadouts_DeleteLoadoutEquipped>{0} is still wearing this loadout. Unequip it first.</CombatLoadouts_DeleteLoadoutEquipped>
 
   <CombatLoadouts_MsgNothingToEquip>{0} could not equip anything: {1}</CombatLoadouts_MsgNothingToEquip>
   <CombatLoadouts_MsgMissingOnEquip>{0} equipped the loadout, but some items were unavailable: {1}</CombatLoadouts_MsgMissingOnEquip>

@@ -86,7 +86,15 @@ namespace CombatLoadouts
             Widgets.DrawMenuSection(rect);
             Rect inner = rect.ContractedBy(8f);
 
-            Widgets.Label(new Rect(inner.x, inner.y, inner.width, 24f), "CombatLoadouts_LoadoutHeader".Translate());
+            Rect headerRect = new Rect(inner.x, inner.y, inner.width - 26f, 24f);
+            Widgets.Label(headerRect, "CombatLoadouts_LoadoutHeader".Translate());
+
+            Rect deleteRect = new Rect(inner.xMax - 22f, inner.y, 22f, 22f);
+            if (Widgets.ButtonImage(deleteRect, TexButton.Delete))
+            {
+                TryDeleteLoadout(component, loadout);
+            }
+            TooltipHandler.TipRegion(deleteRect, "CombatLoadouts_DeleteLoadoutDesc".Translate());
 
             Rect presetsRect = new Rect(inner.x, inner.yMax - 92f, inner.width, 92f);
             Rect listRect = new Rect(inner.x, inner.y + 26f, inner.width, presetsRect.y - inner.y - 32f);
@@ -144,6 +152,27 @@ namespace CombatLoadouts
             }
 
             DrawPresets(presetsRect, component, loadout);
+        }
+
+        private void TryDeleteLoadout(GameComponent_CombatLoadouts component, PawnLoadout loadout)
+        {
+            if (LoadoutResolver.GetEquippedLoadoutItems(pawn, loadout).Count > 0
+                || PawnGizmos.IsRunningLoadoutJob(pawn))
+            {
+                Messages.Message(
+                    "CombatLoadouts_DeleteLoadoutEquipped".Translate(pawn.LabelShort),
+                    pawn, MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
+                "CombatLoadouts_DeleteLoadoutConfirm".Translate(pawn.LabelShort),
+                () =>
+                {
+                    component.RemoveLoadout(pawn);
+                    Close();
+                },
+                destructive: true));
         }
 
         private void DrawPresets(Rect rect, GameComponent_CombatLoadouts component, PawnLoadout loadout)
