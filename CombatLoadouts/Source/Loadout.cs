@@ -107,8 +107,13 @@ namespace CombatLoadouts
             return null;
         }
 
-        /// <summary>Adds the def if absent, removes it if present. Returns true when it was added.</summary>
-        public bool Toggle(ThingDef thingDef, LoadoutSlot slot)
+        /// <summary>
+        /// Adds the def if absent, removes it if present. Adding an item that conflicts with an
+        /// existing one (same wearable slot, or a second weapon) replaces the old entry, so a
+        /// loadout never holds two helmets, two pairs of pants, two weapons, and so on.
+        /// Returns true when the def was added.
+        /// </summary>
+        public bool Toggle(ThingDef thingDef, LoadoutSlot slot, Pawn owner)
         {
             if (thingDef == null)
             {
@@ -126,12 +131,90 @@ namespace CombatLoadouts
                 return false;
             }
 
+            RemoveConflicting(thingDef, slot, owner);
+
             entries.Add(new LoadoutEntry
             {
                 def = thingDef,
                 slot = slot
             });
             return true;
+        }
+
+        private void RemoveConflicting(ThingDef thingDef, LoadoutSlot slot, Pawn owner)
+        {
+            BodyDef body = owner?.RaceProps?.body ?? BodyDefOf.Human;
+            for (int i = entries.Count - 1; i >= 0; i--)
+            {
+                LoadoutEntry other = entries[i];
+                if (other?.def == null || other.slot != slot)
+                {
+                    continue;
+                }
+                if (slot == LoadoutSlot.Weapon
+                    || !ApparelUtility.CanWearTogether(thingDef, other.def, body))
+                {
+                    entries.RemoveAt(i);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Drops duplicate/conflicting entries left by older saves or presets: one weapon, and
+        /// apparel that can all be worn together.
+        /// </summary>
+        public void Sanitize(Pawn owner)
+        {
+            if (entries == null)
+            {
+                return;
+            }
+
+            BodyDef body = owner?.RaceProps?.body ?? BodyDefOf.Human;
+            List<LoadoutEntry> kept = new List<LoadoutEntry>();
+            bool weaponKept = false;
+
+            for (int i = 0; i < entries.Count; i++)
+            {
+                LoadoutEntry entry = entries[i];
+                if (entry?.def == null)
+                {
+                    continue;
+                }
+
+                if (entry.slot == LoadoutSlot.Weapon)
+                {
+                    if (weaponKept)
+                    {
+                        continue;
+                    }
+                    weaponKept = true;
+                    kept.Add(entry);
+                    continue;
+                }
+
+                if (entry.slot == LoadoutSlot.Apparel)
+                {
+                    bool conflicts = false;
+                    for (int j = 0; j < kept.Count; j++)
+                    {
+                        if (kept[j].slot == LoadoutSlot.Apparel
+                            && !ApparelUtility.CanWearTogether(entry.def, kept[j].def, body))
+                        {
+                            conflicts = true;
+                            break;
+                        }
+                    }
+                    if (conflicts)
+                    {
+                        continue;
+                    }
+                }
+
+                kept.Add(entry);
+            }
+
+            entries = kept;
         }
 
         public bool Remove(ThingDef thingDef)

@@ -41,11 +41,13 @@ namespace CombatLoadouts
             base.PostOpen();
 
             GameComponent_CombatLoadouts component = GameComponent_CombatLoadouts.Instance;
-            PawnLoadout loadout = component?.GetOrCreateLoadout(pawn);
+            PawnLoadout loadout = GameComponent_CombatLoadouts.Instance?.GetOrCreateLoadout(pawn);
             presetName = component != null && loadout != null
                 ? component.EnsureLoadoutName(loadout)
                 : "";
 
+            // Drop conflicting entries written by older versions or imported presets.
+            loadout?.Sanitize(pawn);
             RebuildRows();
         }
 
@@ -395,7 +397,7 @@ namespace CombatLoadouts
 
         private void ToggleEntry(PawnLoadout loadout, ItemRow row)
         {
-            bool added = loadout.Toggle(row.def, row.slot);
+            bool added = loadout.Toggle(row.def, row.slot, pawn);
             if (!added)
             {
                 // Removing an entry should not leave forced apparel behind on the pawn.

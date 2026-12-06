@@ -193,6 +193,7 @@ namespace CombatLoadouts
                 if (AllPresets[i].name == name)
                 {
                     loadout.CopyEntriesFrom(AllPresets[i].entries);
+                    loadout.Sanitize(loadout.pawn);
                     loadout.name = AllPresets[i].name;
                     return true;
                 }

@@ -93,6 +93,9 @@ namespace CombatLoadouts
                 return;
             }
 
+            // Never equip two items that cannot be worn together (older saves may contain them).
+            loadout.Sanitize(pawn);
+
             List<string> missing = new List<string>();
             List<Thing> targets = LoadoutResolver.ResolveForEquip(pawn, loadout, missing);
 
