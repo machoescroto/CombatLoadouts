@@ -10,16 +10,16 @@ obj/
 /build/
 /.build/
 
-# Decompiled game code lives outside the repo (C:\Users\felip\dev\rimworld-decompiled)
+# Repository scope: only the mod itself (CombatLoadouts/) is tracked.
+# Planning notes and reference material live here for the author only.
+/*.md
+/Research Resources/
 
-# Third-party reference material — not ours to redistribute.
-# Kept locally for study; re-download/re-clone instead of committing.
-Research Resources/Harmony.wiki/
-Research Resources/ExampleMod-*/
-Research Resources/CombatExtended.wiki/
-Research Resources/CombatExtended-1.7-Test/
-Research Resources/Adaptive-Storage-Framework/
-Research Resources/CoreXML 1.0.html
+# Research Resources/ also holds third-party material (Harmony wiki, CE wiki and
+# 1.7-Test sources, example mods, ASF clone, Core XML dump). Not ours to redistribute;
+# keep it local and re-download/re-clone instead of committing.
+
+# Decompiled game code lives outside the repo (C:\Users\felip\dev\rimworld-decompiled)
 
 # OS / editor noise
 Thumbs.db
