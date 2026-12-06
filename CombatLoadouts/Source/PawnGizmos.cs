@@ -38,7 +38,8 @@ namespace CombatLoadouts
             }
 
             PawnLoadout loadout = component.GetLoadout(pawn);
-            bool hasLoadout = loadout != null && loadout.HasAnyItems;
+            bool hasLoadout = loadout != null
+                && (loadout.HasAnyItems || LoadoutResolver.GetEquippedLoadoutItems(pawn, loadout).Count > 0);
             bool busy = IsRunningLoadoutJob(pawn);
             bool equipped = hasLoadout && LoadoutResolver.GetEquippedLoadoutItems(pawn, loadout).Count > 0;
 
@@ -133,7 +134,7 @@ namespace CombatLoadouts
         public static void OrderStore(Pawn pawn)
         {
             PawnLoadout loadout = GameComponent_CombatLoadouts.Instance?.GetLoadout(pawn);
-            if (loadout == null || !loadout.HasAnyItems)
+            if (loadout == null)
             {
                 return;
             }

@@ -57,11 +57,18 @@ namespace CombatLoadouts
         /// </summary>
         public List<Thing> displacedGear = new List<Thing>();
 
+        /// <summary>
+        /// The exact items this loadout put on the pawn. Used so unequip still removes gear
+        /// whose entry was edited or deleted after it was equipped.
+        /// </summary>
+        public List<Thing> appliedGear = new List<Thing>();
+
         public void ExposeData()
         {
             Scribe_References.Look(ref pawn, "pawn");
             Scribe_Collections.Look(ref entries, "entries", LookMode.Deep);
             Scribe_Collections.Look(ref displacedGear, "displacedGear", LookMode.Reference);
+            Scribe_Collections.Look(ref appliedGear, "appliedGear", LookMode.Reference);
 
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
@@ -73,7 +80,12 @@ namespace CombatLoadouts
                 {
                     displacedGear = new List<Thing>();
                 }
+                if (appliedGear == null)
+                {
+                    appliedGear = new List<Thing>();
+                }
                 displacedGear.RemoveAll(t => t == null || t.Destroyed);
+                appliedGear.RemoveAll(t => t == null || t.Destroyed);
             }
         }
 
@@ -174,6 +186,33 @@ namespace CombatLoadouts
                 return false;
             }
             return displacedGear.Remove(thing);
+        }
+
+        /// <summary>Records an item the loadout itself put on the pawn.</summary>
+        public void RememberApplied(Thing thing)
+        {
+            if (thing == null || thing.Destroyed)
+            {
+                return;
+            }
+            if (appliedGear == null)
+            {
+                appliedGear = new List<Thing>();
+            }
+            if (!appliedGear.Contains(thing))
+            {
+                appliedGear.Add(thing);
+            }
+        }
+
+        /// <summary>Forgets an applied item that is no longer part of the pawn's loadout gear.</summary>
+        public bool ForgetApplied(Thing thing)
+        {
+            if (thing == null || appliedGear == null)
+            {
+                return false;
+            }
+            return appliedGear.Remove(thing);
         }
 
         /// <summary>

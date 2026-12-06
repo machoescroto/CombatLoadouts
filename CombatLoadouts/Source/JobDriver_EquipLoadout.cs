@@ -148,6 +148,7 @@ namespace CombatLoadouts
 
                 // Remember what we take off, so unequipping can put it back on.
                 loadout?.RememberDisplaced(current);
+                loadout?.ForgetApplied(current);
 
                 if (!pawn.apparel.TryMoveToInventory(current))
                 {
@@ -168,6 +169,7 @@ namespace CombatLoadouts
             if (!restored)
             {
                 pawn.outfits?.forcedHandler?.SetForced(apparel, true);
+                loadout?.RememberApplied(apparel);
             }
         }
 
@@ -183,6 +185,7 @@ namespace CombatLoadouts
             if (oldWeapon != null && oldWeapon != weapon)
             {
                 loadout?.RememberDisplaced(oldWeapon);
+                loadout?.ForgetApplied(oldWeapon);
                 pawn.equipment.Remove(oldWeapon);
                 if (!pawn.inventory.innerContainer.TryAdd(oldWeapon))
                 {
@@ -201,7 +204,11 @@ namespace CombatLoadouts
 
             pawn.equipment.MakeRoomFor(weapon);
             pawn.equipment.AddEquipment(weapon);
-            loadout?.ForgetDisplaced(weapon);
+            bool restored = loadout != null && loadout.ForgetDisplaced(weapon);
+            if (!restored)
+            {
+                loadout?.RememberApplied(weapon);
+            }
             weapon.def.soundInteract?.PlayOneShot(new TargetInfo(pawn.Position, pawn.Map));
         }
     }

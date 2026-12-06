@@ -264,7 +264,38 @@ namespace CombatLoadouts
         public static List<Thing> GetEquippedLoadoutItems(Pawn pawn, PawnLoadout loadout)
         {
             List<Thing> result = new List<Thing>();
-            if (pawn == null || loadout?.entries == null)
+            if (pawn == null || loadout == null)
+            {
+                return result;
+            }
+
+            // First, the exact items this loadout put on. This survives edits to the entries,
+            // e.g. swapping the helmet def while the old helmet is still worn.
+            List<Thing> applied = loadout.appliedGear;
+            if (applied != null)
+            {
+                for (int i = applied.Count - 1; i >= 0; i--)
+                {
+                    Thing thing = applied[i];
+                    if (thing == null || thing.Destroyed)
+                    {
+                        applied.RemoveAt(i);
+                        continue;
+                    }
+                    if (!IsWornOrEquippedBy(pawn, thing))
+                    {
+                        // No longer on the pawn (displaced, stored or dropped): stop tracking.
+                        applied.RemoveAt(i);
+                        continue;
+                    }
+                    if (!result.Contains(thing))
+                    {
+                        result.Add(thing);
+                    }
+                }
+            }
+
+            if (loadout.entries == null)
             {
                 return result;
             }
@@ -302,6 +333,15 @@ namespace CombatLoadouts
                 }
             }
             return result;
+        }
+
+        private static bool IsWornOrEquippedBy(Pawn pawn, Thing thing)
+        {
+            if (thing is Apparel apparel)
+            {
+                return apparel.Wearer == pawn;
+            }
+            return pawn.equipment != null && pawn.equipment.Contains(thing);
         }
     }
 }

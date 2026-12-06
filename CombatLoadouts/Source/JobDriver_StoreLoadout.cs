@@ -61,7 +61,16 @@ namespace CombatLoadouts
             }
 
             PawnLoadout loadout = GameComponent_CombatLoadouts.Instance?.GetLoadout(pawn);
-            if (loadout?.entries == null || loadout.entries.Count == 0)
+            if (loadout == null)
+            {
+                EndJobWith(JobCondition.Incompletable);
+                return;
+            }
+
+            // The exact gear this loadout put on, including items whose entry was edited or
+            // deleted after equipping.
+            List<Thing> loadoutGear = LoadoutResolver.GetEquippedLoadoutItems(pawn, loadout);
+            if (loadoutGear.Count == 0)
             {
                 EndJobWith(JobCondition.Incompletable);
                 return;
@@ -74,13 +83,13 @@ namespace CombatLoadouts
                 for (int i = worn.Count - 1; i >= 0; i--)
                 {
                     Apparel apparel = worn[i];
-                    LoadoutEntry entry = loadout.Find(apparel.def);
-                    if (entry == null || entry.slot != LoadoutSlot.Apparel)
+                    if (!loadoutGear.Contains(apparel))
                     {
                         continue;
                     }
 
                     pawn.outfits?.forcedHandler?.SetForced(apparel, false);
+                    loadout.ForgetApplied(apparel);
                     if (pawn.apparel.TryMoveToInventory(apparel))
                     {
                         pending.Add(apparel);
@@ -97,23 +106,20 @@ namespace CombatLoadouts
             }
 
             ThingWithComps primary = pawn.equipment?.Primary;
-            if (primary != null)
+            if (primary != null && loadoutGear.Contains(primary))
             {
-                LoadoutEntry entry = loadout.Find(primary.def);
-                if (entry != null && entry.slot == LoadoutSlot.Weapon)
+                pawn.equipment.Remove(primary);
+                loadout.ForgetApplied(primary);
+                if (pawn.inventory.innerContainer.TryAdd(primary))
                 {
-                    pawn.equipment.Remove(primary);
-                    if (pawn.inventory.innerContainer.TryAdd(primary))
-                    {
-                        pending.Add(primary);
-                    }
-                    else
-                    {
-                        GenPlace.TryPlaceThing(primary, pawn.PositionHeld, pawn.MapHeld, ThingPlaceMode.Near);
-                        Messages.Message(
-                            "CombatLoadouts_MsgItemDropped".Translate(primary.LabelShort, pawn.LabelShort),
-                            pawn, MessageTypeDefOf.NegativeEvent, false);
-                    }
+                    pending.Add(primary);
+                }
+                else
+                {
+                    GenPlace.TryPlaceThing(primary, pawn.PositionHeld, pawn.MapHeld, ThingPlaceMode.Near);
+                    Messages.Message(
+                        "CombatLoadouts_MsgItemDropped".Translate(primary.LabelShort, pawn.LabelShort),
+                        pawn, MessageTypeDefOf.NegativeEvent, false);
                 }
             }
 
