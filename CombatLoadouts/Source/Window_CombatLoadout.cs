@@ -240,13 +240,19 @@ namespace CombatLoadouts
 
                 using (new TextBlock(GameFont.Small, TextAnchor.MiddleLeft, true, null))
                 {
-                    Widgets.Label(new Rect(rowRect.x + 28f, rowRect.y, rowRect.width - 160f, rowRect.height),
+                    Widgets.Label(new Rect(rowRect.x + 28f, rowRect.y, rowRect.width - 190f, rowRect.height),
                         row.def.LabelCap);
                 }
 
                 using (new TextBlock(GameFont.Tiny, TextAnchor.MiddleRight, true, null))
                 {
-                    Widgets.Label(new Rect(rowRect.xMax - 132f, rowRect.y, 100f, rowRect.height), StatusText(row));
+                    Widgets.Label(new Rect(rowRect.xMax - 186f, rowRect.y, 46f, rowRect.height),
+                        "x" + row.count);
+                }
+
+                using (new TextBlock(GameFont.Tiny, TextAnchor.MiddleRight, true, null))
+                {
+                    Widgets.Label(new Rect(rowRect.xMax - 136f, rowRect.y, 104f, rowRect.height), StatusText(row));
                 }
 
                 GUI.color = oldColor;
@@ -316,7 +322,8 @@ namespace CombatLoadouts
                 return;
             }
 
-            HashSet<ThingDef> seen = new HashSet<ThingDef>();
+            // Count every spawned instance of each apparel/weapon def on the map.
+            Dictionary<ThingDef, int> counts = new Dictionary<ThingDef, int>();
             List<Thing> all = map.listerThings.AllThings;
             for (int i = 0; i < all.Count; i++)
             {
@@ -331,10 +338,14 @@ namespace CombatLoadouts
                 {
                     continue;
                 }
-                if (!seen.Add(def))
-                {
-                    continue;
-                }
+
+                counts.TryGetValue(def, out int count);
+                counts[def] = count + 1;
+            }
+
+            foreach (KeyValuePair<ThingDef, int> pair in counts)
+            {
+                ThingDef def = pair.Key;
                 if (!search.filter.Matches(def.label))
                 {
                     continue;
@@ -347,7 +358,8 @@ namespace CombatLoadouts
                     def = def,
                     thing = best,
                     slot = slot,
-                    reason = reason
+                    reason = reason,
+                    count = pair.Value
                 });
             }
 
@@ -360,6 +372,7 @@ namespace CombatLoadouts
             public Thing thing;
             public LoadoutSlot slot;
             public string reason;
+            public int count;
         }
     }
 }
