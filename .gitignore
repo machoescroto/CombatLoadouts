@@ -13,6 +13,7 @@ obj/
 # Repository scope: only the mod itself (CombatLoadouts/) is tracked.
 # Planning notes and reference material live here for the author only.
 /*.md
+!/README.md
 /Research Resources/
 
 # Research Resources/ also holds third-party material (Harmony wiki, CE wiki and
