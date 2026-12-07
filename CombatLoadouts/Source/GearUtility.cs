@@ -42,6 +42,12 @@ namespace CombatLoadouts
                 }
             }
 
+            // Take it out of a deep container (or any other holder) before wearing it.
+            if (apparel.Wearer == null && apparel.holdingOwner != null)
+            {
+                apparel.holdingOwner.Remove(apparel);
+            }
+
             pawn.apparel.Wear(apparel, dropReplacedApparel: false);
 
             // Gear put back on after an unequip is not forced: the apparel policy owns it again.
@@ -85,9 +91,10 @@ namespace CombatLoadouts
             {
                 weapon.DeSpawn();
             }
-            else if (weapon.ParentHolder is ThingOwner owner)
+            else if (weapon.holdingOwner != null)
             {
-                owner.Remove(weapon);
+                // Covers pawn inventories and deep containers alike.
+                weapon.holdingOwner.Remove(weapon);
             }
 
             pawn.equipment.MakeRoomFor(weapon);

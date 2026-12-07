@@ -15,8 +15,9 @@ their work clothes back on.
   so a work-clothes policy does not block combat armour.
 - **Nothing is lost on unequip.** Gear the loadout displaced (work clothes, old weapon) is
   remembered and put back on afterwards, without being forced.
-- **Storage-aware.** Equips from stockpiles, shelves and the ground; unequip walks the kit to a
-  valid stockpile and refuses to start if there is nowhere to put it.
+- **Storage-aware.** Equips from stockpiles, shelves, the ground **and deep containers** such as
+  gear lockers or the Odyssey outfit stand; unequip walks the kit to a valid stockpile and
+  refuses to start if there is nowhere to put it.
 - **Named loadouts and presets** saved in the colony save, with a picker, search and colony
   item counts.
 - **Draft-safe jobs.** Drafting or undrafting does not cancel an equip/unequip in progress.
@@ -44,8 +45,9 @@ their work clothes back on.
 ## Known limitations
 
 - Combat Extended ammo support is designed in but stays disabled until CE ships a 1.7 build.
-- Only **spawned** storage is scanned; items inside deep containers (outfit stands, lockers) are
-  not listed yet.
+- Deep containers are searched when they are player-owned buildings implementing `IThingHolder`;
+  pawn inventories, ancient/other-faction containers and containers that lock themselves
+  (e.g. an outfit stand with "allow removing items" off) are ignored.
 - English only for now.
 
 ## Building from source

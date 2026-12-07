@@ -52,6 +52,9 @@ namespace CombatLoadouts
                 return result;
             }
 
+            // Snapshot once so containers are not rescanned for every entry.
+            Dictionary<ThingDef, List<Thing>> candidates = GatherCandidates(pawn);
+
             for (int i = 0; i < loadout.entries.Count; i++)
             {
                 LoadoutEntry entry = loadout.entries[i];
@@ -64,7 +67,8 @@ namespace CombatLoadouts
                     continue;
                 }
 
-                Thing best = FindBest(pawn, entry.def, entry.slot, out string reason);
+                candidates.TryGetValue(entry.def, out List<Thing> instances);
+                Thing best = FindBest(pawn, entry.def, entry.slot, instances, out string reason);
                 if (best != null)
                 {
                     result.Add(best);
@@ -77,39 +81,114 @@ namespace CombatLoadouts
             return result;
         }
 
-        /// <summary>Best available instance of the def for this pawn, or null with a reason.</summary>
-        public static Thing FindBest(Pawn pawn, ThingDef def, LoadoutSlot slot, out string reason)
+        /// <summary>
+        /// Every apparel/weapon the pawn could consider, grouped by def: spawned things on the map
+        /// plus the contents of player-owned deep containers (lockers, outfit stands, crates).
+        /// </summary>
+        public static Dictionary<ThingDef, List<Thing>> GatherCandidates(Pawn pawn)
+        {
+            Dictionary<ThingDef, List<Thing>> result = new Dictionary<ThingDef, List<Thing>>();
+            Map map = pawn?.Map;
+            if (map == null)
+            {
+                return result;
+            }
+
+            List<Thing> all = map.listerThings.AllThings;
+            for (int i = 0; i < all.Count; i++)
+            {
+                Thing thing = all[i];
+                if (thing == null || thing.Destroyed || !thing.Spawned)
+                {
+                    continue;
+                }
+
+                if (thing.def.IsApparel || thing.def.IsWeapon)
+                {
+                    AddCandidate(result, thing);
+                }
+
+                if (thing is Pawn || thing.Faction != Faction.OfPlayer)
+                {
+                    continue;
+                }
+                if (!(thing is IThingHolder holder))
+                {
+                    continue;
+                }
+
+                ThingOwner contents = holder.GetDirectlyHeldThings();
+                if (contents == null)
+                {
+                    continue;
+                }
+                for (int j = 0; j < contents.Count; j++)
+                {
+                    Thing inner = contents[j];
+                    if (inner != null && !inner.Destroyed
+                        && (inner.def.IsApparel || inner.def.IsWeapon))
+                    {
+                        AddCandidate(result, inner);
+                    }
+                }
+            }
+            return result;
+        }
+
+        private static void AddCandidate(Dictionary<ThingDef, List<Thing>> map, Thing thing)
+        {
+            if (!map.TryGetValue(thing.def, out List<Thing> list))
+            {
+                list = new List<Thing>();
+                map[thing.def] = list;
+            }
+            if (!list.Contains(thing))
+            {
+                list.Add(thing);
+            }
+        }
+
+        /// <summary>Best usable instance from the supplied candidates, or null with a reason.</summary>
+        public static Thing FindBest(Pawn pawn, ThingDef def, LoadoutSlot slot, List<Thing> candidates, out string reason)
         {
             reason = null;
             if (pawn?.Map == null || def == null)
             {
-                reason = null;
                 return null;
             }
 
-            Map map = pawn.Map;
-            List<Thing> candidates = map.listerThings.ThingsOfDef(def);
             Thing best = null;
             float bestDistance = float.MaxValue;
             string firstReason = null;
 
-            for (int i = 0; i < candidates.Count; i++)
+            if (candidates != null)
             {
-                Thing candidate = candidates[i];
-                if (!IsUsable(pawn, candidate, slot, out string candidateReason))
+                for (int i = 0; i < candidates.Count; i++)
                 {
-                    if (firstReason == null)
+                    Thing candidate = candidates[i];
+                    if (!IsUsable(pawn, candidate, slot, out string candidateReason))
                     {
-                        firstReason = candidateReason;
+                        if (firstReason == null)
+                        {
+                            firstReason = candidateReason;
+                        }
+                        continue;
                     }
-                    continue;
-                }
 
-                float distance = pawn.Position.DistanceToSquared(candidate.PositionHeld);
-                if (distance < bestDistance)
-                {
-                    bestDistance = distance;
-                    best = candidate;
+                    Thing location = candidate.Spawned
+                        ? candidate
+                        : ContainerUtility.GetPlayerContainer(candidate);
+                    if (location == null)
+                    {
+                        continue;
+                    }
+
+                    float distance = pawn.Position.DistanceToSquared(location.PositionHeld);
+                    if (distance < bestDistance)
+                    {
+                        bestDistance = distance;
+                        best = candidate;
+                    }
                 }
             }
 
@@ -125,30 +204,69 @@ namespace CombatLoadouts
                 reason = "CombatLoadouts_ReasonNotOnMap".Translate();
                 return false;
             }
-            if (!thing.Spawned || thing.Map != pawn.Map)
+
+            if (!thing.Spawned)
             {
-                reason = "CombatLoadouts_ReasonNotOnMap".Translate();
-                return false;
+                // Deep container: validate the building instead of the item.
+                Thing container = ContainerUtility.GetPlayerContainer(thing);
+                if (container == null)
+                {
+                    reason = "CombatLoadouts_ReasonNotOnMap".Translate();
+                    return false;
+                }
+                if (ContainerUtility.IsLocked(container))
+                {
+                    reason = "CombatLoadouts_ReasonContainerLocked".Translate();
+                    return false;
+                }
+                if (container.IsForbidden(pawn))
+                {
+                    reason = "CombatLoadouts_ReasonForbidden".Translate();
+                    return false;
+                }
+                if (container.IsBurning())
+                {
+                    reason = "CombatLoadouts_ReasonBurning".Translate();
+                    return false;
+                }
+                if (!pawn.CanReserve(container, 1, -1, null, false))
+                {
+                    reason = "CombatLoadouts_ReasonReserved".Translate();
+                    return false;
+                }
+                if (!pawn.CanReach(container, PathEndMode.ClosestTouch, Danger.Deadly))
+                {
+                    reason = "CombatLoadouts_ReasonUnreachable".Translate();
+                    return false;
+                }
             }
-            if (thing.IsForbidden(pawn))
+            else
             {
-                reason = "CombatLoadouts_ReasonForbidden".Translate();
-                return false;
-            }
-            if (thing.IsBurning())
-            {
-                reason = "CombatLoadouts_ReasonBurning".Translate();
-                return false;
-            }
-            if (!pawn.CanReserve(thing, 1, -1, null, false))
-            {
-                reason = "CombatLoadouts_ReasonReserved".Translate();
-                return false;
-            }
-            if (!pawn.CanReach(thing, PathEndMode.ClosestTouch, Danger.Deadly))
-            {
-                reason = "CombatLoadouts_ReasonUnreachable".Translate();
-                return false;
+                if (thing.Map != pawn.Map)
+                {
+                    reason = "CombatLoadouts_ReasonNotOnMap".Translate();
+                    return false;
+                }
+                if (thing.IsForbidden(pawn))
+                {
+                    reason = "CombatLoadouts_ReasonForbidden".Translate();
+                    return false;
+                }
+                if (thing.IsBurning())
+                {
+                    reason = "CombatLoadouts_ReasonBurning".Translate();
+                    return false;
+                }
+                if (!pawn.CanReserve(thing, 1, -1, null, false))
+                {
+                    reason = "CombatLoadouts_ReasonReserved".Translate();
+                    return false;
+                }
+                if (!pawn.CanReach(thing, PathEndMode.ClosestTouch, Danger.Deadly))
+                {
+                    reason = "CombatLoadouts_ReasonUnreachable".Translate();
+                    return false;
+                }
             }
 
             if (slot == LoadoutSlot.Apparel)

@@ -47,4 +47,5 @@
   <CombatLoadouts_ReasonPolicy>below the apparel policy's durability threshold</CombatLoadouts_ReasonPolicy>
   <CombatLoadouts_ReasonCannotWield>cannot be wielded by this pawn</CombatLoadouts_ReasonCannotWield>
   <CombatLoadouts_ReasonBurning>on fire</CombatLoadouts_ReasonBurning>
+  <CombatLoadouts_ReasonContainerLocked>container is locked</CombatLoadouts_ReasonContainerLocked>
 </LanguageData>

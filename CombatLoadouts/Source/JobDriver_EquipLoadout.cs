@@ -21,10 +21,22 @@ namespace CombatLoadouts
                 return false;
             }
 
+            // Items inside a deep container cannot be reserved themselves: reserve the container.
+            HashSet<Thing> reserved = new HashSet<Thing>();
             for (int i = 0; i < job.targetQueueA.Count; i++)
             {
-                LocalTargetInfo target = job.targetQueueA[i];
-                if (target.HasThing && !pawn.Reserve(target.Thing, job, 1, -1, null, errorOnFailed))
+                Thing thing = job.targetQueueA[i].Thing;
+                if (thing == null)
+                {
+                    continue;
+                }
+
+                Thing reserveTarget = ContainerUtility.GetPlayerContainer(thing) ?? thing;
+                if (!reserved.Add(reserveTarget))
+                {
+                    continue;
+                }
+                if (!pawn.Reserve(reserveTarget, job, 1, -1, null, errorOnFailed))
                 {
                     return false;
                 }
@@ -54,10 +66,20 @@ namespace CombatLoadouts
                     continue;
                 }
 
-                IntVec3 cell = thing.PositionHeld;
+                // Deep container contents: walk to the building, then take the item out.
+                Thing container = ContainerUtility.GetPlayerContainer(thing);
+                IntVec3 cell = container != null
+                    ? (container.InteractionCell.IsValid ? container.InteractionCell : container.PositionHeld)
+                    : thing.PositionHeld;
 
-                yield return Toils_Goto.GotoCell(cell, PathEndMode.ClosestTouch)
-                    .FailOn(t => thing.Destroyed || !thing.Spawned || thing.IsForbidden(pawn));
+                Toil go = Toils_Goto.GotoCell(cell, PathEndMode.ClosestTouch)
+                    .FailOn(t => thing.Destroyed)
+                    .FailOn(t => !thing.Spawned && ContainerUtility.GetPlayerContainer(thing) == null);
+                if (container != null)
+                {
+                    go.FailOn(t => container.Destroyed || !container.Spawned);
+                }
+                yield return go;
 
                 Toil delay = ToilMaker.MakeToil("CombatLoadouts_EquipDelay");
                 delay.defaultCompleteMode = ToilCompleteMode.Delay;
@@ -72,6 +94,20 @@ namespace CombatLoadouts
                     {
                         return;
                     }
+
+                    // Moved or taken while we were walking: do not equip it from a distance.
+                    if (container != null && !thing.Spawned
+                        && ContainerUtility.GetPlayerContainer(thing) != container)
+                    {
+                        EndJobWith(JobCondition.Errored);
+                        return;
+                    }
+                    if (thing.Spawned && !pawn.Position.InHorDistOf(thing.PositionHeld, 2.5f))
+                    {
+                        EndJobWith(JobCondition.Errored);
+                        return;
+                    }
+
                     if (apparel != null)
                     {
                         WearApparel(apparel);
