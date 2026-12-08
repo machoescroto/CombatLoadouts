@@ -426,27 +426,10 @@ namespace CombatLoadouts
             }
 
             // Count every spawned instance of each apparel/weapon def on the map.
-            Dictionary<ThingDef, int> counts = new Dictionary<ThingDef, int>();
-            List<Thing> all = map.listerThings.AllThings;
-            for (int i = 0; i < all.Count; i++)
-            {
-                Thing thing = all[i];
-                if (thing == null || thing.Destroyed || !thing.Spawned)
-                {
-                    continue;
-                }
+            // Spawned items plus the contents of player-owned deep containers.
+            Dictionary<ThingDef, List<Thing>> candidates = LoadoutResolver.GatherCandidates(pawn);
 
-                ThingDef def = thing.def;
-                if (!def.IsApparel && !def.IsWeapon)
-                {
-                    continue;
-                }
-
-                counts.TryGetValue(def, out int count);
-                counts[def] = count + 1;
-            }
-
-            foreach (KeyValuePair<ThingDef, int> pair in counts)
+            foreach (KeyValuePair<ThingDef, List<Thing>> pair in candidates)
             {
                 ThingDef def = pair.Key;
                 if (!search.filter.Matches(def.label))
@@ -455,14 +438,14 @@ namespace CombatLoadouts
                 }
 
                 LoadoutSlot slot = def.IsApparel ? LoadoutSlot.Apparel : LoadoutSlot.Weapon;
-                Thing best = LoadoutResolver.FindBest(pawn, def, slot, out string reason);
+                Thing best = LoadoutResolver.FindBest(pawn, def, slot, pair.Value, out string reason);
                 rows.Add(new ItemRow
                 {
                     def = def,
                     thing = best,
                     slot = slot,
                     reason = reason,
-                    count = pair.Value
+                    count = pair.Value.Count
                 });
             }
 
