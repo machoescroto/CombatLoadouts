@@ -151,7 +151,17 @@ namespace CombatLoadouts
         public static bool IsAmmoDef(ThingDef def)
         {
             EnsureInit();
-            return active && def != null && ammoDefType.IsInstanceOfType(def);
+            // CE also uses AmmoDef for throwable equipment (hand grenades, javelins). Those are
+            // weapons, not ammunition for a firearm.
+            return active && def != null && !def.IsWeapon && !def.IsApparel
+                && ammoDefType.IsInstanceOfType(def);
+        }
+
+        /// <summary>True for CE throwables implemented as weapon AmmoDefs (grenades, javelins).</summary>
+        public static bool IsThrowableWeaponDef(ThingDef def)
+        {
+            EnsureInit();
+            return active && def != null && def.IsWeapon && ammoDefType.IsInstanceOfType(def);
         }
 
         public static bool IsAmmo(Thing thing)
@@ -234,19 +244,15 @@ namespace CombatLoadouts
                 for (int i = 0; i < loadout.entries.Count; i++)
                 {
                     LoadoutEntry entry = loadout.entries[i];
-                    if (entry?.def != null && entry.slot == LoadoutSlot.Weapon)
+                    if (entry?.def != null && entry.slot == LoadoutSlot.Weapon
+                        && !IsThrowableWeaponDef(entry.def))
                     {
                         return entry.def;
                     }
                 }
             }
-            return pawn?.equipment?.Primary?.def;
-        }
-
-        public static int GetAmmoStep(Pawn pawn, PawnLoadout loadout)
-        {
-            int mag = GetMagazineSize(GetWeaponDef(pawn, loadout));
-            return mag > 0 ? mag : 30;
+            ThingWithComps primary = pawn?.equipment?.Primary;
+            return primary != null && !IsThrowableWeaponDef(primary.def) ? primary.def : null;
         }
 
         public static int DefaultAmmoCount(Pawn pawn, PawnLoadout loadout)
@@ -426,7 +432,8 @@ namespace CombatLoadouts
                 }
                 if (entry.slot == LoadoutSlot.Weapon)
                 {
-                    object slot = loadoutSlotCtor.Invoke(new object[] { entry.def, 1 });
+                    int count = IsThrowableWeaponDef(entry.def) ? Math.Max(1, entry.count) : 1;
+                    object slot = loadoutSlotCtor.Invoke(new object[] { entry.def, count });
                     addSlotMethod.Invoke(ceLoadout, new[] { slot });
                     anySlot = true;
                 }

@@ -25,7 +25,7 @@ namespace CombatLoadouts
         private readonly Pawn pawn;
         private readonly QuickSearchWidget search = new QuickSearchWidget();
         private readonly List<ItemRow> rows = new List<ItemRow>();
-        private readonly Dictionary<LoadoutEntry, string> ammoBuffers = new Dictionary<LoadoutEntry, string>();
+        private readonly Dictionary<LoadoutEntry, string> countBuffers = new Dictionary<LoadoutEntry, string>();
 
         private Vector2 loadoutScroll;
         private Vector2 itemScroll;
@@ -169,23 +169,24 @@ namespace CombatLoadouts
                 Widgets.ThingIcon(new Rect(row.x + 2f, row.y + 3f, 22f, 22f), entry.def);
 
                 bool isAmmo = entry.slot == LoadoutSlot.Ammo;
+                bool isThrowable = entry.slot == LoadoutSlot.Weapon
+                    && CECompat.IsThrowableWeaponDef(entry.def);
+                bool showCount = isAmmo || isThrowable;
                 using (new TextBlock(GameFont.Small, TextAnchor.MiddleLeft, true, null))
                 {
-                    Widgets.Label(new Rect(row.x + 28f, row.y, row.width - (isAmmo ? 124f : 58f), row.height), entry.def.LabelCap);
+                    Widgets.Label(new Rect(row.x + 28f, row.y, row.width - (showCount ? 124f : 58f), row.height), entry.def.LabelCap);
                 }
 
-                if (isAmmo)
+                if (showCount)
                 {
                     entry.count = Math.Max(1, Math.Min(9999, entry.count));
                     Rect countRect = new Rect(row.xMax - 92f, row.y + 2f, 60f, 24f);
-                    if (!ammoBuffers.TryGetValue(entry, out string buffer))
+                    if (!countBuffers.TryGetValue(entry, out string buffer))
                     {
                         buffer = entry.count.ToString();
                     }
                     Widgets.TextFieldNumeric<int>(countRect, ref entry.count, ref buffer, 1f, 9999f);
-                    ammoBuffers[entry] = buffer;
-                    TooltipHandler.TipRegion(countRect,
-                        "CombatLoadouts_AmmoCountDesc".Translate(CECompat.GetAmmoStep(pawn, loadout)));
+                    countBuffers[entry] = buffer;
                 }
 
                 if (Widgets.ButtonImage(new Rect(row.xMax - 26f, row.y + 5f, 20f, 20f), TexButton.Delete))
@@ -471,13 +472,15 @@ namespace CombatLoadouts
                 for (int i = 0; i < loadout.entries.Count; i++)
                 {
                     LoadoutEntry entry = loadout.entries[i];
-                    if (entry?.def != null && entry.slot == LoadoutSlot.Weapon)
+                    if (entry?.def != null && entry.slot == LoadoutSlot.Weapon
+                        && !CECompat.IsThrowableWeaponDef(entry.def))
                     {
                         return entry.def;
                     }
                 }
             }
-            return pawn?.equipment?.Primary?.def;
+            ThingWithComps primary = pawn?.equipment?.Primary;
+            return primary != null && !CECompat.IsThrowableWeaponDef(primary.def) ? primary.def : null;
         }
 
         private string StatusText(ItemRow row)
@@ -489,6 +492,11 @@ namespace CombatLoadouts
                 {
                     return "CombatLoadouts_StatusAmmo".Translate(
                         LoadoutResolver.CountInInventory(pawn, entry.def), Math.Max(1, entry.count));
+                }
+                if (entry.slot == LoadoutSlot.Weapon && CECompat.IsThrowableWeaponDef(entry.def))
+                {
+                    return "CombatLoadouts_StatusThrowable".Translate(
+                        LoadoutResolver.CountOnPawn(pawn, entry.def), Math.Max(1, entry.count));
                 }
                 return LoadoutResolver.IsSatisfied(pawn, entry)
                     ? (entry.slot == LoadoutSlot.Apparel
@@ -504,12 +512,16 @@ namespace CombatLoadouts
             bool added = loadout.Toggle(row.def, row.slot, pawn);
             if (added)
             {
-                if (row.slot == LoadoutSlot.Ammo)
+                LoadoutEntry entry = loadout.Find(row.def);
+                if (entry != null)
                 {
-                    LoadoutEntry entry = loadout.Find(row.def);
-                    if (entry != null)
+                    if (row.slot == LoadoutSlot.Ammo)
                     {
                         entry.count = Math.Max(1, CECompat.DefaultAmmoCount(pawn, loadout));
+                    }
+                    else if (row.slot == LoadoutSlot.Weapon && CECompat.IsThrowableWeaponDef(row.def))
+                    {
+                        entry.count = 1;
                     }
                 }
             }
@@ -561,9 +573,24 @@ namespace CombatLoadouts
             foreach (KeyValuePair<ThingDef, List<Thing>> pair in candidates)
             {
                 ThingDef def = pair.Key;
-                LoadoutSlot slot = def.IsApparel
-                    ? LoadoutSlot.Apparel
-                    : (CECompat.IsAmmoDef(def) ? LoadoutSlot.Ammo : LoadoutSlot.Weapon);
+                LoadoutSlot slot;
+                if (def.IsApparel)
+                {
+                    slot = LoadoutSlot.Apparel;
+                }
+                else if (def.IsWeapon)
+                {
+                    // Includes CE throwable weapons (grenades, javelins).
+                    slot = LoadoutSlot.Weapon;
+                }
+                else if (CECompat.IsAmmoDef(def))
+                {
+                    slot = LoadoutSlot.Ammo;
+                }
+                else
+                {
+                    slot = LoadoutSlot.Weapon;
+                }
 
                 if (slot == LoadoutSlot.Ammo && !CECompat.IsActive)
                 {
@@ -591,17 +618,13 @@ namespace CombatLoadouts
                 }
 
                 Thing best = LoadoutResolver.FindBest(pawn, def, slot, pair.Value, out string reason);
-                int count = pair.Value.Count;
-                if (slot == LoadoutSlot.Ammo)
+                int count = 0;
+                for (int k = 0; k < pair.Value.Count; k++)
                 {
-                    count = 0;
-                    for (int k = 0; k < pair.Value.Count; k++)
+                    Thing thing = pair.Value[k];
+                    if (thing != null)
                     {
-                        Thing thing = pair.Value[k];
-                        if (thing != null)
-                        {
-                            count += thing.stackCount;
-                        }
+                        count += thing.stackCount;
                     }
                 }
                 rows.Add(new ItemRow

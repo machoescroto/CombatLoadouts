@@ -20,7 +20,8 @@ namespace CombatLoadouts
         public ThingDef def;
         public LoadoutSlot slot = LoadoutSlot.Apparel;
 
-        // Only meaningful for ammo entries (CE bridge, currently inert).
+        // Rounds for ammo entries; total carried/equipped copies for CE throwable weapons.
+        // Always 1 for ordinary weapons and apparel.
         public int count = 1;
 
         public void ExposeData()
@@ -195,6 +196,29 @@ namespace CombatLoadouts
                 if (entry?.def == null)
                 {
                     continue;
+                }
+
+                // Older entries could classify CE throwable weapons (grenades, javelins) as ammo;
+                // move them to their real slot with the default throwable count of 1.
+                if (entry.slot == LoadoutSlot.Ammo && entry.def.IsWeapon)
+                {
+                    entry.slot = LoadoutSlot.Weapon;
+                    entry.count = 1;
+                }
+                else if (entry.slot == LoadoutSlot.Ammo && entry.def.IsApparel)
+                {
+                    entry.slot = LoadoutSlot.Apparel;
+                    entry.count = 1;
+                }
+
+                if (entry.slot == LoadoutSlot.Ammo
+                    || (entry.slot == LoadoutSlot.Weapon && CECompat.IsThrowableWeaponDef(entry.def)))
+                {
+                    entry.count = System.Math.Max(1, System.Math.Min(9999, entry.count));
+                }
+                else
+                {
+                    entry.count = 1;
                 }
 
                 if (entry.slot == LoadoutSlot.Weapon)

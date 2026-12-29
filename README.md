@@ -19,8 +19,10 @@ their work clothes back on.
   gear lockers or the Odyssey outfit stand; unequip walks the kit to a valid stockpile and
   refuses to start if there is nowhere to put it.
 - **Optional Combat Extended support.** With CE active, pick ammunition in the Ammo tab; the
-  pawn fetches it with the kit and a generated CE combat loadout keeps them supplied. CE is
-  never required and no CE types are touched when CE is absent.
+  pawn fetches it with the kit and a generated CE combat loadout keeps them supplied. CE
+  throwables such as grenades and javelins stay under Weapons and get a count box (default 1)
+  so a colonist can carry several. CE is never required and no CE types are touched when CE is
+  absent.
 - **Named loadouts and presets** saved in the colony save, with a picker, search and colony
   item counts.
 - **Draft-safe jobs.** Drafting or undrafting does not cancel an equip/unequip in progress.

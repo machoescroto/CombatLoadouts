@@ -47,7 +47,16 @@ namespace CombatLoadouts
 
             if (entry.slot == LoadoutSlot.Weapon)
             {
-                return pawn.equipment?.Primary != null && pawn.equipment.Primary.def == entry.def;
+                ThingWithComps primary = pawn.equipment?.Primary;
+                if (primary == null || primary.def != entry.def)
+                {
+                    return false;
+                }
+                if (CECompat.IsThrowableWeaponDef(entry.def))
+                {
+                    return CountOnPawn(pawn, entry.def) >= Math.Max(1, entry.count);
+                }
+                return true;
             }
 
             if (entry.slot == LoadoutSlot.Ammo)
@@ -77,10 +86,27 @@ namespace CombatLoadouts
             return total;
         }
 
+        /// <summary>Copies of a def the pawn has equipped as primary plus carried in inventory.</summary>
+        public static int CountOnPawn(Pawn pawn, ThingDef def)
+        {
+            if (pawn == null || def == null)
+            {
+                return 0;
+            }
+            int total = CountInInventory(pawn, def);
+            ThingWithComps primary = pawn.equipment?.Primary;
+            if (primary != null && !primary.Destroyed && primary.def == def)
+            {
+                total += primary.stackCount;
+            }
+            return total;
+        }
+
         /// <summary>
-        /// Resolves every entry to concrete things on the map (ammo can resolve to several stacks
-        /// with per-target counts). Entries that are already satisfied are dropped from the list;
-        /// entries with no usable instance are reported.
+        /// Resolves every entry to concrete things on the map (ammo and throwables can resolve to
+        /// several stacks with per-target counts; a throwable can also equip one from the pawn's
+        /// inventory). Entries that are already satisfied are dropped from the list; entries with
+        /// no usable instance are reported.
         /// </summary>
         public static List<LoadoutTarget> ResolveForEquip(Pawn pawn, PawnLoadout loadout, List<string> missing)
         {
@@ -112,8 +138,14 @@ namespace CombatLoadouts
                     int want = Math.Max(1, entry.count) - CountInInventory(pawn, entry.def);
                     if (want > 0)
                     {
-                        ResolveAmmo(pawn, entry.def, want, instances, result, missing);
+                        ResolveStacks(pawn, entry.def, want, LoadoutSlot.Ammo, instances, result, missing);
                     }
+                    continue;
+                }
+
+                if (entry.slot == LoadoutSlot.Weapon && CECompat.IsThrowableWeaponDef(entry.def))
+                {
+                    ResolveThrowableWeapon(pawn, entry, instances, result, missing);
                     continue;
                 }
 
@@ -130,8 +162,8 @@ namespace CombatLoadouts
             return result;
         }
 
-        private static void ResolveAmmo(Pawn pawn, ThingDef def, int need, List<Thing> candidates,
-            List<LoadoutTarget> result, List<string> missing)
+        private static void ResolveStacks(Pawn pawn, ThingDef def, int need, LoadoutSlot slot,
+            List<Thing> candidates, List<LoadoutTarget> result, List<string> missing)
         {
             string firstReason = null;
             List<KeyValuePair<Thing, float>> usable = new List<KeyValuePair<Thing, float>>();
@@ -140,7 +172,7 @@ namespace CombatLoadouts
                 for (int i = 0; i < candidates.Count; i++)
                 {
                     Thing candidate = candidates[i];
-                    if (!IsUsable(pawn, candidate, LoadoutSlot.Ammo, out string candidateReason))
+                    if (!IsUsable(pawn, candidate, slot, out string candidateReason))
                     {
                         if (firstReason == null)
                         {
@@ -178,9 +210,58 @@ namespace CombatLoadouts
             {
                 string reason = usable.Count == 0 && !firstReason.NullOrEmpty()
                     ? firstReason
-                    : "CombatLoadouts_ReasonNotEnoughAmmo".Translate();
+                    : "CombatLoadouts_ReasonNotEnough".Translate();
                 missing.Add(def.label + " x" + remaining + " (" + reason + ")");
             }
+        }
+
+        private static void ResolveThrowableWeapon(Pawn pawn, LoadoutEntry entry, List<Thing> candidates,
+            List<LoadoutTarget> result, List<string> missing)
+        {
+            if (entry?.def == null)
+            {
+                return;
+            }
+
+            int want = Math.Max(1, entry.count);
+            int have = CountOnPawn(pawn, entry.def);
+            ThingWithComps primary = pawn?.equipment?.Primary;
+            bool primaryMatches = primary != null && primary.def == entry.def;
+
+            // If all copies are in the inventory, equip one straight from there instead of
+            // fetching another stack from the map.
+            if (!primaryMatches)
+            {
+                Thing inventoryStack = FindInventoryStack(pawn, entry.def);
+                if (inventoryStack != null)
+                {
+                    result.Add(new LoadoutTarget(inventoryStack, 1));
+                }
+            }
+
+            int need = want - have;
+            if (need > 0)
+            {
+                ResolveStacks(pawn, entry.def, need, LoadoutSlot.Weapon, candidates, result, missing);
+            }
+        }
+
+        private static Thing FindInventoryStack(Pawn pawn, ThingDef def)
+        {
+            ThingOwner inventory = pawn?.inventory?.innerContainer;
+            if (inventory == null || def == null)
+            {
+                return null;
+            }
+            for (int i = 0; i < inventory.Count; i++)
+            {
+                Thing thing = inventory[i];
+                if (thing != null && !thing.Destroyed && thing.def == def)
+                {
+                    return thing;
+                }
+            }
+            return null;
         }
 
         /// <summary>
@@ -568,17 +649,37 @@ namespace CombatLoadouts
 
             // Ammo carried for the loadout only counts as equipped gear once something else from
             // the loadout is on the pawn (or applied ammo is tracked above); otherwise pre-existing
-            // ammo in the inventory would make an unequipped loadout look equipped.
+            // ammo in the inventory would make an unequipped loadout look equipped. The same
+            // applies to spare copies carried for a throwable weapon entry.
             if (result.Count > 0)
             {
                 for (int i = 0; i < loadout.entries.Count; i++)
                 {
                     LoadoutEntry entry = loadout.entries[i];
-                    if (entry?.def == null || entry.slot != LoadoutSlot.Ammo)
+                    if (entry?.def == null)
                     {
                         continue;
                     }
+                    bool isAmmoEntry = entry.slot == LoadoutSlot.Ammo;
+                    bool isThrowableEntry = entry.slot == LoadoutSlot.Weapon
+                        && CECompat.IsThrowableWeaponDef(entry.def);
+                    if (!isAmmoEntry && !isThrowableEntry)
+                    {
+                        continue;
+                    }
+
                     int want = Math.Max(1, entry.count);
+                    if (isThrowableEntry)
+                    {
+                        ThingWithComps primary = pawn.equipment?.Primary;
+                        int equipped = primary != null && primary.def == entry.def ? primary.stackCount : 0;
+                        want = Math.Max(0, want - equipped);
+                    }
+                    if (want <= 0)
+                    {
+                        continue;
+                    }
+
                     int counted = 0;
                     ThingOwner inventory = pawn.inventory?.innerContainer;
                     if (inventory == null)

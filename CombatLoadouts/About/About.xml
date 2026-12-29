@@ -17,7 +17,7 @@ Features:
 - Displaced work clothes are remembered and put back on after unequipping.
 - Named presets reusable across colonists.
 - No new buildings, no DLC requirement.
-- Optional Combat Extended support: when CE is active, loadouts also fetch ammunition (with an Ammo tab) and assign a CE combat loadout so the pawn stays supplied.
+- Optional Combat Extended support: when CE is active, loadouts also fetch ammunition (with an Ammo tab), throwables such as grenades and javelins let you set how many to carry, and a CE combat loadout keeps the pawn supplied.
 
 Requires Harmony. Combat Extended is optional and never required.</description>
   <modDependencies>
