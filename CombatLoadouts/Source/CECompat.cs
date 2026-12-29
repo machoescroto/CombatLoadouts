@@ -151,10 +151,7 @@ namespace CombatLoadouts
         public static bool IsAmmoDef(ThingDef def)
         {
             EnsureInit();
-            // CE also uses AmmoDef for throwable equipment (hand grenades, javelins). Those are
-            // weapons/apparel, not ammunition for a firearm.
-            return active && def != null && !def.IsWeapon && !def.IsApparel
-                && ammoDefType.IsInstanceOfType(def);
+            return active && def != null && ammoDefType.IsInstanceOfType(def);
         }
 
         public static bool IsAmmo(Thing thing)
