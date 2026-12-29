@@ -197,6 +197,18 @@ namespace CombatLoadouts
                     continue;
                 }
 
+                // Older entries could classify CE throwable weapons (grenades, javelins) as ammo.
+                if (entry.slot == LoadoutSlot.Ammo && entry.def.IsWeapon)
+                {
+                    entry.slot = LoadoutSlot.Weapon;
+                    entry.count = 1;
+                }
+                else if (entry.slot == LoadoutSlot.Ammo && entry.def.IsApparel)
+                {
+                    entry.slot = LoadoutSlot.Apparel;
+                    entry.count = 1;
+                }
+
                 if (entry.slot == LoadoutSlot.Weapon)
                 {
                     if (weaponKept)
