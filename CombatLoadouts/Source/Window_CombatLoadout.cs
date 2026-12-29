@@ -25,6 +25,7 @@ namespace CombatLoadouts
         private readonly Pawn pawn;
         private readonly QuickSearchWidget search = new QuickSearchWidget();
         private readonly List<ItemRow> rows = new List<ItemRow>();
+        private readonly Dictionary<LoadoutEntry, string> ammoBuffers = new Dictionary<LoadoutEntry, string>();
 
         private Vector2 loadoutScroll;
         private Vector2 itemScroll;
@@ -168,29 +169,23 @@ namespace CombatLoadouts
                 Widgets.ThingIcon(new Rect(row.x + 2f, row.y + 3f, 22f, 22f), entry.def);
 
                 bool isAmmo = entry.slot == LoadoutSlot.Ammo;
-                string rowLabel = isAmmo
-                    ? entry.def.LabelCap + " x" + Math.Max(1, entry.count)
-                    : entry.def.LabelCap;
                 using (new TextBlock(GameFont.Small, TextAnchor.MiddleLeft, true, null))
                 {
-                    Widgets.Label(new Rect(row.x + 28f, row.y, row.width - (isAmmo ? 108f : 58f), row.height), rowLabel);
+                    Widgets.Label(new Rect(row.x + 28f, row.y, row.width - (isAmmo ? 124f : 58f), row.height), entry.def.LabelCap);
                 }
 
                 if (isAmmo)
                 {
-                    int step = CECompat.GetAmmoStep(pawn, loadout);
-                    Rect plusRect = new Rect(row.xMax - 50f, row.y + 5f, 20f, 20f);
-                    Rect minusRect = new Rect(row.xMax - 74f, row.y + 5f, 20f, 20f);
-                    TooltipHandler.TipRegion(plusRect, "CombatLoadouts_AmmoMoreDesc".Translate());
-                    TooltipHandler.TipRegion(minusRect, "CombatLoadouts_AmmoLessDesc".Translate());
-                    if (Widgets.ButtonImage(plusRect, TexButton.Plus))
+                    entry.count = Math.Max(1, Math.Min(9999, entry.count));
+                    Rect countRect = new Rect(row.xMax - 92f, row.y + 2f, 60f, 24f);
+                    if (!ammoBuffers.TryGetValue(entry, out string buffer))
                     {
-                        entry.count = Math.Min(9999, Math.Max(1, entry.count) + step);
+                        buffer = entry.count.ToString();
                     }
-                    if (Widgets.ButtonImage(minusRect, TexButton.Minus))
-                    {
-                        entry.count = Math.Max(1, entry.count - step);
-                    }
+                    Widgets.TextFieldNumeric<int>(countRect, ref entry.count, ref buffer, 1f, 9999f);
+                    ammoBuffers[entry] = buffer;
+                    TooltipHandler.TipRegion(countRect,
+                        "CombatLoadouts_AmmoCountDesc".Translate(CECompat.GetAmmoStep(pawn, loadout)));
                 }
 
                 if (Widgets.ButtonImage(new Rect(row.xMax - 26f, row.y + 5f, 20f, 20f), TexButton.Delete))
