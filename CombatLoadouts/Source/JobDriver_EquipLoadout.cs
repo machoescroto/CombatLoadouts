@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using RimWorld;
 using Verse;
@@ -6,13 +7,15 @@ using Verse.AI;
 namespace CombatLoadouts
 {
     /// <summary>
-    /// Fetches and equips every item in job.targetQueueA, in order.
+    /// Fetches and equips every item in job.targetQueueA, in order. Ammo entries carry their
+    /// requested round count in job.countQueue and are split off into the pawn's inventory.
     /// Displaced apparel and weapons are moved into the pawn's inventory instead of being
     /// dropped, so they can be hauled away afterwards.
     /// </summary>
     public class JobDriver_EquipLoadout : JobDriver
     {
         private const int WeaponEquipTicks = 60;
+        private const int AmmoPickupTicks = 30;
 
         public override bool TryMakePreToilReservations(bool errorOnFailed)
         {
@@ -58,10 +61,12 @@ namespace CombatLoadouts
                 {
                     continue;
                 }
+                int wantCount = job.countQueue != null && i < job.countQueue.Count ? job.countQueue[i] : 1;
 
                 Apparel apparel = thing as Apparel;
                 bool isWeapon = thing is ThingWithComps && thing.def.IsWeapon;
-                if (apparel == null && !isWeapon)
+                bool isAmmo = CECompat.IsAmmo(thing);
+                if (apparel == null && !isWeapon && !isAmmo)
                 {
                     continue;
                 }
@@ -85,7 +90,7 @@ namespace CombatLoadouts
                 delay.defaultCompleteMode = ToilCompleteMode.Delay;
                 delay.defaultDuration = apparel != null
                     ? (int)(apparel.GetStatValue(StatDefOf.EquipDelay) * 60f)
-                    : WeaponEquipTicks;
+                    : (isWeapon ? WeaponEquipTicks : AmmoPickupTicks);
                 yield return delay;
 
                 Toil apply = Toils_General.Do(() =>
@@ -108,7 +113,11 @@ namespace CombatLoadouts
                         return;
                     }
 
-                    if (apparel != null)
+                    if (isAmmo)
+                    {
+                        TakeAmmo(thing, wantCount);
+                    }
+                    else if (apparel != null)
                     {
                         WearApparel(apparel);
                     }
@@ -120,8 +129,49 @@ namespace CombatLoadouts
                 yield return apply;
             }
 
+            yield return Toils_General.Do(FinishEquip);
+        }
+
+        private void FinishEquip()
+        {
+            // With CE active, hand ammo management for this loadout to a generated CE loadout.
+            CECompat.OnLoadoutEquipped(pawn, CurrentLoadout);
+
             // Whatever was displaced is now in the pawn's inventory: queue a store job for it.
-            yield return Toils_General.Do(QueueDisplacedHaul);
+            QueueDisplacedHaul();
+        }
+
+        private void TakeAmmo(Thing stack, int want)
+        {
+            if (stack == null || stack.Destroyed || want <= 0)
+            {
+                return;
+            }
+            int take = Math.Min(want, stack.stackCount);
+            if (take <= 0)
+            {
+                EndJobWith(JobCondition.Errored);
+                return;
+            }
+
+            Thing part = stack.SplitOff(take);
+            if (part == null)
+            {
+                EndJobWith(JobCondition.Errored);
+                return;
+            }
+
+            if (pawn.inventory.innerContainer.TryAdd(part))
+            {
+                CurrentLoadout?.RememberApplied(part);
+            }
+            else
+            {
+                GenPlace.TryPlaceThing(part, pawn.PositionHeld, pawn.MapHeld, ThingPlaceMode.Near);
+                Messages.Message(
+                    "CombatLoadouts_MsgAmmoNotTaken".Translate(part.LabelShort, pawn.LabelShort),
+                    pawn, MessageTypeDefOf.NegativeEvent, false);
+            }
         }
 
         private void QueueDisplacedHaul()

@@ -64,6 +64,12 @@ namespace CombatLoadouts
         /// </summary>
         public List<Thing> appliedGear = new List<Thing>();
 
+        // Combat Extended bridge state: the generated CE loadout assigned to this pawn while the
+        // combat loadout is equipped, and the CE loadout that was assigned before (to restore).
+        // Zero means none. When CE is absent these are always zero.
+        public int ceManagedLoadoutId;
+        public int cePreviousLoadoutId;
+
         public void ExposeData()
         {
             Scribe_References.Look(ref pawn, "pawn");
@@ -71,6 +77,8 @@ namespace CombatLoadouts
             Scribe_Collections.Look(ref entries, "entries", LookMode.Deep);
             Scribe_Collections.Look(ref displacedGear, "displacedGear", LookMode.Reference);
             Scribe_Collections.Look(ref appliedGear, "appliedGear", LookMode.Reference);
+            Scribe_Values.Look(ref ceManagedLoadoutId, "ceManagedLoadoutId", 0);
+            Scribe_Values.Look(ref cePreviousLoadoutId, "cePreviousLoadoutId", 0);
 
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
@@ -143,6 +151,13 @@ namespace CombatLoadouts
 
         private void RemoveConflicting(ThingDef thingDef, LoadoutSlot slot, Pawn owner)
         {
+            // Several ammunition types can coexist in one loadout; only apparel and weapons
+            // replace conflicting entries.
+            if (slot == LoadoutSlot.Ammo)
+            {
+                return;
+            }
+
             BodyDef body = owner?.RaceProps?.body ?? BodyDefOf.Human;
             for (int i = entries.Count - 1; i >= 0; i--)
             {
@@ -245,6 +260,24 @@ namespace CombatLoadouts
         }
 
         public bool HasAnyItems => entries != null && entries.Count > 0;
+
+        /// <summary>True when CE would have something to manage: a weapon or ammo entry.</summary>
+        public bool HasWeaponOrAmmoEntries()
+        {
+            if (entries == null)
+            {
+                return false;
+            }
+            for (int i = 0; i < entries.Count; i++)
+            {
+                LoadoutEntry entry = entries[i];
+                if (entry?.def != null && (entry.slot == LoadoutSlot.Weapon || entry.slot == LoadoutSlot.Ammo))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
 
         /// <summary>Remembers a piece of gear the loadout displaced, for restoring later.</summary>
         public void RememberDisplaced(Thing thing)

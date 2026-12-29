@@ -97,9 +97,15 @@ namespace CombatLoadouts
             loadout.Sanitize(pawn);
 
             List<string> missing = new List<string>();
-            List<Thing> targets = LoadoutResolver.ResolveForEquip(pawn, loadout, missing);
+            List<LoadoutTarget> targets = LoadoutResolver.ResolveForEquip(pawn, loadout, missing);
 
-            if (targets.Count == 0)
+            // With CE active all gear may already be on the pawn while the generated CE loadout
+            // still has to be assigned (e.g. after an interrupted job or manual equipping).
+            bool needsCEOnly = targets.Count == 0 && missing.Count == 0
+                && CECompat.IsActive && loadout.HasWeaponOrAmmoEntries()
+                && loadout.ceManagedLoadoutId == 0;
+
+            if (targets.Count == 0 && !needsCEOnly)
             {
                 Messages.Message(
                     "CombatLoadouts_MsgNothingToEquip".Translate(pawn.LabelShort, JoinReasons(missing)),
@@ -110,9 +116,11 @@ namespace CombatLoadouts
             Job job = JobMaker.MakeJob(CombatLoadoutsDefOf.CombatLoadouts_Equip);
             job.playerForced = true;
             job.targetQueueA = new List<LocalTargetInfo>();
+            job.countQueue = new List<int>();
             for (int i = 0; i < targets.Count; i++)
             {
-                job.targetQueueA.Add(targets[i]);
+                job.targetQueueA.Add(targets[i].thing);
+                job.countQueue.Add(targets[i].count);
             }
             pawn.jobs.TryTakeOrderedJob(job, JobTag.Misc);
 

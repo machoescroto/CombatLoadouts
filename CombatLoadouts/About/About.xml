@@ -3,13 +3,13 @@
   <name>Combat Loadouts</name>
   <author>felip</author>
   <packageId>felip.CombatLoadouts</packageId>
-  <modVersion>1.1.0</modVersion>
+  <modVersion>1.2.0</modVersion>
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>
   <description>Per-pawn combat loadouts on top of normal colony storage.
 
-Give a colonist a combat loadout (armour and a weapon, drawn from the items that actually exist on the map), then press one gizmo to make them fetch and equip it. Press it again and they carry the loadout back to storage instead of dropping it on the floor.
+Give a colonist a combat loadout (armour and a weapon, drawn from the items that actually exist on the map), then press one button to make them fetch and equip it. Press it again and they carry the loadout back to storage instead of dropping it on the floor.
 
 Features:
 - By-def loadouts: any item of that type can satisfy the loadout.
@@ -17,8 +17,9 @@ Features:
 - Displaced work clothes are remembered and put back on after unequipping.
 - Named presets reusable across colonists.
 - No new buildings, no DLC requirement.
+- Optional Combat Extended support: when CE is active, loadouts also fetch ammunition (with an Ammo tab) and assign a CE combat loadout so the pawn stays supplied.
 
-Requires Harmony. Combat Extended ammo support is designed in but stays disabled until CE ships a 1.7 build.</description>
+Requires Harmony. Combat Extended is optional and never required.</description>
   <modDependencies>
     <li>
       <packageId>brrainz.harmony</packageId>
@@ -27,4 +28,7 @@ Requires Harmony. Combat Extended ammo support is designed in but stays disabled
       <downloadUrl>https://github.com/pardeike/HarmonyRimWorld/releases/latest</downloadUrl>
     </li>
   </modDependencies>
+  <loadAfter>
+    <li>CETeam.CombatExtended</li>
+  </loadAfter>
 </ModMetaData>

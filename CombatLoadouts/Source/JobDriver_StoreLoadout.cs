@@ -7,8 +7,9 @@ namespace CombatLoadouts
 {
     /// <summary>
     /// Removes the loadout gear the pawn is wearing/carrying, walks it to storage, puts it away,
-    /// and finally puts the gear the loadout displaced back on. Nothing is dropped on the spot:
-    /// if an item has no destination the job is cancelled before anything is removed.
+    /// and finally puts the gear the loadout displaced back on. PawnGizmos.OrderStore cancels
+    /// before anything is removed when an item has no destination; mid-job failures fall back to
+    /// dropping with a message. Also restores the pawn's previous CE loadout at the start.
     /// </summary>
     public class JobDriver_StoreLoadout : JobDriver
     {
@@ -92,6 +93,9 @@ namespace CombatLoadouts
                 EndJobWith(JobCondition.Incompletable);
                 return;
             }
+
+            // Stop CE from managing this pawn's ammo before stripping the combat kit.
+            CECompat.RestoreOnUnequip(pawn, loadout);
 
             // The exact gear this loadout put on, including items whose entry was edited or
             // deleted after equipping.
