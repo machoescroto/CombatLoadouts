@@ -291,7 +291,6 @@ namespace CombatLoadouts
             if (!IsActive)
             {
                 loadout.ceManagedLoadoutId = 0;
-                loadout.cePreviousLoadoutId = 0;
                 return;
             }
             if (!NeedsManagement(loadout))
@@ -302,14 +301,6 @@ namespace CombatLoadouts
 
             try
             {
-                object current = getLoadoutMethod.Invoke(null, new object[] { pawn });
-                int currentId = GetId(current);
-                bool alreadyOurs = loadout.ceManagedLoadoutId != 0 && currentId == loadout.ceManagedLoadoutId;
-                if (!alreadyOurs)
-                {
-                    loadout.cePreviousLoadoutId = currentId;
-                }
-
                 object newLoadout = BuildLoadout(pawn, loadout);
                 if (newLoadout == null)
                 {
@@ -344,7 +335,6 @@ namespace CombatLoadouts
             if (!IsActive)
             {
                 loadout.ceManagedLoadoutId = 0;
-                loadout.cePreviousLoadoutId = 0;
                 return;
             }
             if (loadout.ceManagedLoadoutId != 0)
@@ -353,7 +343,10 @@ namespace CombatLoadouts
             }
         }
 
-        /// <summary>Restores the pawn's previous CE loadout and removes the generated one.</summary>
+        /// <summary>
+        /// Assigns CE's default (unmanaged) loadout and removes the generated one. Restoring a
+        /// saved custom CE loadout would make CE drop any weapon not listed in it.
+        /// </summary>
         public static void RestoreOnUnequip(Pawn pawn, PawnLoadout loadout)
         {
             if (loadout == null)
@@ -363,7 +356,6 @@ namespace CombatLoadouts
             if (!IsActive)
             {
                 loadout.ceManagedLoadoutId = 0;
-                loadout.cePreviousLoadoutId = 0;
                 return;
             }
             if (loadout.ceManagedLoadoutId == 0)
@@ -378,16 +370,10 @@ namespace CombatLoadouts
                 int currentId = GetId(current);
                 if (currentId == managedId)
                 {
-                    object previous = loadout.cePreviousLoadoutId != 0
-                        ? getLoadoutByIdMethod.Invoke(null, new object[] { loadout.cePreviousLoadoutId })
-                        : null;
-                    if (previous == null)
+                    object defaultLoadout = defaultLoadoutProp.GetValue(null);
+                    if (defaultLoadout != null)
                     {
-                        previous = defaultLoadoutProp.GetValue(null);
-                    }
-                    if (previous != null)
-                    {
-                        setLoadoutMethod.Invoke(null, new object[] { pawn, previous });
+                        setLoadoutMethod.Invoke(null, new object[] { pawn, defaultLoadout });
                     }
                 }
                 RemoveLoadout(managedId);
@@ -399,7 +385,6 @@ namespace CombatLoadouts
             finally
             {
                 loadout.ceManagedLoadoutId = 0;
-                loadout.cePreviousLoadoutId = 0;
             }
         }
 

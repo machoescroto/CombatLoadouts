@@ -66,10 +66,8 @@ namespace CombatLoadouts
         public List<Thing> appliedGear = new List<Thing>();
 
         // Combat Extended bridge state: the generated CE loadout assigned to this pawn while the
-        // combat loadout is equipped, and the CE loadout that was assigned before (to restore).
-        // Zero means none. When CE is absent these are always zero.
+        // combat loadout is equipped. Zero means none. When CE is absent this is always zero.
         public int ceManagedLoadoutId;
-        public int cePreviousLoadoutId;
 
         public void ExposeData()
         {
@@ -79,7 +77,6 @@ namespace CombatLoadouts
             Scribe_Collections.Look(ref displacedGear, "displacedGear", LookMode.Reference);
             Scribe_Collections.Look(ref appliedGear, "appliedGear", LookMode.Reference);
             Scribe_Values.Look(ref ceManagedLoadoutId, "ceManagedLoadoutId", 0);
-            Scribe_Values.Look(ref cePreviousLoadoutId, "cePreviousLoadoutId", 0);
 
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {

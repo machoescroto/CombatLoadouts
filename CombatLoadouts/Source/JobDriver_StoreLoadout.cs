@@ -9,7 +9,7 @@ namespace CombatLoadouts
     /// Removes the loadout gear the pawn is wearing/carrying, walks it to storage, puts it away,
     /// and finally puts the gear the loadout displaced back on. PawnGizmos.OrderStore cancels
     /// before anything is removed when an item has no destination; mid-job failures fall back to
-    /// dropping with a message. Also restores the pawn's previous CE loadout at the start.
+    /// dropping with a message. Also resets the pawn's CE loadout to CE's default at the start.
     /// </summary>
     public class JobDriver_StoreLoadout : JobDriver
     {
