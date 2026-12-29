@@ -325,6 +325,89 @@ namespace CombatLoadouts
             }
         }
 
+        /// <summary>
+        /// Called after the pawn equips a primary weapon. If CE was managing a combat loadout with
+        /// a different weapon entry (the player forced another weapon), reset CE to its default
+        /// loadout so CE does not fetch the old loadout's weapon or top up its ammunition.
+        /// </summary>
+        public static void OnPrimaryWeaponEquipped(Pawn pawn, ThingWithComps equipped)
+        {
+            if (pawn == null || equipped == null || !IsActive)
+            {
+                return;
+            }
+            if (equipped.def.equipmentType != EquipmentType.Primary)
+            {
+                return;
+            }
+            PawnLoadout loadout = GameComponent_CombatLoadouts.Instance?.GetLoadout(pawn);
+            if (loadout == null || loadout.ceManagedLoadoutId == 0)
+            {
+                return;
+            }
+            if (!HasLoadoutWeaponEntry(loadout) || MatchesLoadoutWeapon(loadout, equipped.def))
+            {
+                return;
+            }
+            RestoreOnUnequip(pawn, loadout);
+        }
+
+        /// <summary>
+        /// After loading a save: clears CE management for loadouts whose weapon was replaced by
+        /// a different weapon before the save (older saves could keep a stale generated loadout).
+        /// </summary>
+        public static void ReconcileAfterLoad(Pawn pawn, PawnLoadout loadout)
+        {
+            if (pawn == null || loadout == null || !IsActive || loadout.ceManagedLoadoutId == 0)
+            {
+                return;
+            }
+            if (!HasLoadoutWeaponEntry(loadout))
+            {
+                return;
+            }
+            ThingWithComps primary = pawn.equipment?.Primary;
+            if (primary == null || MatchesLoadoutWeapon(loadout, primary.def))
+            {
+                return;
+            }
+            RestoreOnUnequip(pawn, loadout);
+        }
+
+        private static bool HasLoadoutWeaponEntry(PawnLoadout loadout)
+        {
+            if (loadout?.entries == null)
+            {
+                return false;
+            }
+            for (int i = 0; i < loadout.entries.Count; i++)
+            {
+                LoadoutEntry entry = loadout.entries[i];
+                if (entry?.def != null && entry.slot == LoadoutSlot.Weapon)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool MatchesLoadoutWeapon(PawnLoadout loadout, ThingDef def)
+        {
+            if (loadout?.entries == null || def == null)
+            {
+                return false;
+            }
+            for (int i = 0; i < loadout.entries.Count; i++)
+            {
+                LoadoutEntry entry = loadout.entries[i];
+                if (entry?.def == def && entry.slot == LoadoutSlot.Weapon)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>Rebuilds the generated CE loadout when the player edits the loadout while equipped.</summary>
         public static void RefreshIfManaged(Pawn pawn, PawnLoadout loadout)
         {
