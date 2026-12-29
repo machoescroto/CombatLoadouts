@@ -48,4 +48,14 @@
   <CombatLoadouts_ReasonCannotWield>cannot be wielded by this pawn</CombatLoadouts_ReasonCannotWield>
   <CombatLoadouts_ReasonBurning>on fire</CombatLoadouts_ReasonBurning>
   <CombatLoadouts_ReasonContainerLocked>container is locked</CombatLoadouts_ReasonContainerLocked>
+  <CombatLoadouts_ReasonNotEnough>not enough available</CombatLoadouts_ReasonNotEnough>
+
+  <CombatLoadouts_TabAll>All</CombatLoadouts_TabAll>
+  <CombatLoadouts_TabApparel>Apparel</CombatLoadouts_TabApparel>
+  <CombatLoadouts_TabWeapons>Weapons</CombatLoadouts_TabWeapons>
+  <CombatLoadouts_TabAmmo>Ammo</CombatLoadouts_TabAmmo>
+  <CombatLoadouts_StatusAmmo>carried {0}/{1}</CombatLoadouts_StatusAmmo>
+  <CombatLoadouts_StatusThrowable>carried {0}/{1}</CombatLoadouts_StatusThrowable>
+  <CombatLoadouts_CE_LoadoutLabel>Combat: {0}</CombatLoadouts_CE_LoadoutLabel>
+  <CombatLoadouts_MsgAmmoNotTaken>Could not carry {0} for {1}; left it behind.</CombatLoadouts_MsgAmmoNotTaken>
 </LanguageData>

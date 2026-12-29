@@ -42,6 +42,13 @@ namespace CombatLoadouts
                 }
             }
 
+            // Take out a single piece: stacked apparel (modded stack limits) must not have the
+            // whole stack moved into the wearer or the container.
+            if (apparel.Wearer == null && apparel.stackCount > 1)
+            {
+                apparel = (Apparel)apparel.SplitOff(1);
+            }
+
             // Take it out of a deep container (or any other holder) before wearing it.
             if (apparel.Wearer == null && apparel.holdingOwner != null)
             {
@@ -85,6 +92,13 @@ namespace CombatLoadouts
                 {
                     GenPlace.TryPlaceThing(oldWeapon, pawn.PositionHeld, pawn.MapHeld, ThingPlaceMode.Near);
                 }
+            }
+
+            // Equip a single weapon: if it is stacked (modded stack limits), split one off so the
+            // rest of the stack stays on the map or in the container.
+            if (weapon.stackCount > 1)
+            {
+                weapon = (ThingWithComps)weapon.SplitOff(1);
             }
 
             if (weapon.Spawned)

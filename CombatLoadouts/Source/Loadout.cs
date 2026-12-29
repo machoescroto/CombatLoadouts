@@ -20,7 +20,8 @@ namespace CombatLoadouts
         public ThingDef def;
         public LoadoutSlot slot = LoadoutSlot.Apparel;
 
-        // Only meaningful for ammo entries (CE bridge, currently inert).
+        // Rounds for ammo entries; total carried/equipped copies for CE throwable weapons.
+        // Always 1 for ordinary weapons and apparel.
         public int count = 1;
 
         public void ExposeData()
@@ -64,6 +65,10 @@ namespace CombatLoadouts
         /// </summary>
         public List<Thing> appliedGear = new List<Thing>();
 
+        // Combat Extended bridge state: the generated CE loadout assigned to this pawn while the
+        // combat loadout is equipped. Zero means none. When CE is absent this is always zero.
+        public int ceManagedLoadoutId;
+
         public void ExposeData()
         {
             Scribe_References.Look(ref pawn, "pawn");
@@ -71,6 +76,7 @@ namespace CombatLoadouts
             Scribe_Collections.Look(ref entries, "entries", LookMode.Deep);
             Scribe_Collections.Look(ref displacedGear, "displacedGear", LookMode.Reference);
             Scribe_Collections.Look(ref appliedGear, "appliedGear", LookMode.Reference);
+            Scribe_Values.Look(ref ceManagedLoadoutId, "ceManagedLoadoutId", 0);
 
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
@@ -143,6 +149,13 @@ namespace CombatLoadouts
 
         private void RemoveConflicting(ThingDef thingDef, LoadoutSlot slot, Pawn owner)
         {
+            // Several ammunition types can coexist in one loadout; only apparel and weapons
+            // replace conflicting entries.
+            if (slot == LoadoutSlot.Ammo)
+            {
+                return;
+            }
+
             BodyDef body = owner?.RaceProps?.body ?? BodyDefOf.Human;
             for (int i = entries.Count - 1; i >= 0; i--)
             {
@@ -180,6 +193,29 @@ namespace CombatLoadouts
                 if (entry?.def == null)
                 {
                     continue;
+                }
+
+                // Older entries could classify CE throwable weapons (grenades, javelins) as ammo;
+                // move them to their real slot with the default throwable count of 1.
+                if (entry.slot == LoadoutSlot.Ammo && entry.def.IsWeapon)
+                {
+                    entry.slot = LoadoutSlot.Weapon;
+                    entry.count = 1;
+                }
+                else if (entry.slot == LoadoutSlot.Ammo && entry.def.IsApparel)
+                {
+                    entry.slot = LoadoutSlot.Apparel;
+                    entry.count = 1;
+                }
+
+                if (entry.slot == LoadoutSlot.Ammo
+                    || (entry.slot == LoadoutSlot.Weapon && CECompat.IsThrowableWeaponDef(entry.def)))
+                {
+                    entry.count = System.Math.Max(1, System.Math.Min(9999, entry.count));
+                }
+                else
+                {
+                    entry.count = 1;
                 }
 
                 if (entry.slot == LoadoutSlot.Weapon)
@@ -245,6 +281,24 @@ namespace CombatLoadouts
         }
 
         public bool HasAnyItems => entries != null && entries.Count > 0;
+
+        /// <summary>True when CE would have something to manage: a weapon or ammo entry.</summary>
+        public bool HasWeaponOrAmmoEntries()
+        {
+            if (entries == null)
+            {
+                return false;
+            }
+            for (int i = 0; i < entries.Count; i++)
+            {
+                LoadoutEntry entry = entries[i];
+                if (entry?.def != null && (entry.slot == LoadoutSlot.Weapon || entry.slot == LoadoutSlot.Ammo))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
 
         /// <summary>Remembers a piece of gear the loadout displaced, for restoring later.</summary>
         public void RememberDisplaced(Thing thing)

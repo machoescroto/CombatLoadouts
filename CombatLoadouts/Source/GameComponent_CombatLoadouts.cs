@@ -63,6 +63,17 @@ namespace CombatLoadouts
         public override void LoadedGame()
         {
             RebuildLookup();
+            if (loadouts != null)
+            {
+                for (int i = 0; i < loadouts.Count; i++)
+                {
+                    PawnLoadout loadout = loadouts[i];
+                    if (loadout?.pawn != null)
+                    {
+                        CECompat.ReconcileAfterLoad(loadout.pawn, loadout);
+                    }
+                }
+            }
         }
 
         private void RebuildLookup()

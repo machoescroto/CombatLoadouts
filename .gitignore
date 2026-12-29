@@ -26,6 +26,9 @@ obj/
 CombatLoadouts/Assemblies/*.dll
 CombatLoadouts/Assemblies/*.pdb
 
+# 1.7 texture-bake cache generated in the mod folder at runtime
+CombatLoadouts/Assets.zip*
+
 # OS / editor noise
 Thumbs.db
 desktop.ini

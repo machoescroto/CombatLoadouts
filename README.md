@@ -18,6 +18,11 @@ their work clothes back on.
 - **Storage-aware.** Equips from stockpiles, shelves, the ground **and deep containers** such as
   gear lockers or the Odyssey outfit stand; unequip walks the kit to a valid stockpile and
   refuses to start if there is nowhere to put it.
+- **Optional Combat Extended support.** With CE active, pick ammunition in the Ammo tab; the
+  pawn fetches it with the kit and a generated CE combat loadout keeps them supplied. CE
+  throwables such as grenades and javelins stay under Weapons and get a count box (default 1)
+  so a colonist can carry several. CE is never required and no CE types are touched when CE is
+  absent.
 - **Named loadouts and presets** saved in the colony save, with a picker, search and colony
   item counts.
 - **Draft-safe jobs.** Drafting or undrafting does not cancel an equip/unequip in progress.
@@ -44,7 +49,8 @@ their work clothes back on.
 
 ## Known limitations
 
-- Combat Extended ammo support is designed in but stays disabled until CE ships a 1.7 build.
+- Combat Extended is optional: the Ammo tab and CE loadout management appear only while CE is
+  active. Without CE, loadouts have no ammunition entries.
 - Deep containers are searched when they are player-owned buildings implementing `IThingHolder`;
   pawn inventories, ancient/other-faction containers and containers that lock themselves
   (e.g. an outfit stand with "allow removing items" off) are ignored.

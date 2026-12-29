@@ -20,6 +20,20 @@ namespace CombatLoadouts
         }
     }
 
+    [HarmonyPatch(typeof(Pawn_EquipmentTracker), nameof(Pawn_EquipmentTracker.AddEquipment))]
+    public static class Patch_Pawn_EquipmentTracker_AddEquipment
+    {
+        [HarmonyPostfix]
+        public static void Postfix(Pawn_EquipmentTracker __instance, ThingWithComps newEq)
+        {
+            if (__instance?.pawn == null || newEq == null)
+            {
+                return;
+            }
+            CECompat.OnPrimaryWeaponEquipped(__instance.pawn, newEq);
+        }
+    }
+
     [StaticConstructorOnStartup]
     public static class CombatLoadoutsBootstrap
     {

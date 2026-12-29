@@ -14,13 +14,23 @@ namespace CombatLoadouts
     {
         private const float RowHeight = 30f;
 
+        private enum ItemFilter
+        {
+            All,
+            Apparel,
+            Weapons,
+            Ammo
+        }
+
         private readonly Pawn pawn;
         private readonly QuickSearchWidget search = new QuickSearchWidget();
         private readonly List<ItemRow> rows = new List<ItemRow>();
+        private readonly Dictionary<LoadoutEntry, string> countBuffers = new Dictionary<LoadoutEntry, string>();
 
         private Vector2 loadoutScroll;
         private Vector2 itemScroll;
         private string presetName = "";
+        private ItemFilter itemFilter = ItemFilter.All;
 
         public override Vector2 InitialSize => new Vector2(960f, 620f);
 
@@ -65,9 +75,13 @@ namespace CombatLoadouts
 
             GameComponent_CombatLoadouts component = GameComponent_CombatLoadouts.Instance;
             PawnLoadout loadout = component?.GetLoadout(pawn);
-            if (loadout != null && loadout.HasAnyItems)
+            if (loadout != null)
             {
-                component.SavePresetIfMissing(component.EnsureLoadoutName(loadout), loadout);
+                if (loadout.HasAnyItems)
+                {
+                    component.SavePresetIfMissing(component.EnsureLoadoutName(loadout), loadout);
+                }
+                CECompat.RefreshIfManaged(pawn, loadout);
             }
         }
 
@@ -154,9 +168,25 @@ namespace CombatLoadouts
 
                 Widgets.ThingIcon(new Rect(row.x + 2f, row.y + 3f, 22f, 22f), entry.def);
 
+                bool isAmmo = entry.slot == LoadoutSlot.Ammo;
+                bool isThrowable = entry.slot == LoadoutSlot.Weapon
+                    && CECompat.IsThrowableWeaponDef(entry.def);
+                bool showCount = isAmmo || isThrowable;
                 using (new TextBlock(GameFont.Small, TextAnchor.MiddleLeft, true, null))
                 {
-                    Widgets.Label(new Rect(row.x + 28f, row.y, row.width - 58f, row.height), entry.def.LabelCap);
+                    Widgets.Label(new Rect(row.x + 28f, row.y, row.width - (showCount ? 124f : 58f), row.height), entry.def.LabelCap);
+                }
+
+                if (showCount)
+                {
+                    entry.count = Math.Max(1, Math.Min(9999, entry.count));
+                    Rect countRect = new Rect(row.xMax - 92f, row.y + 2f, 60f, 24f);
+                    if (!countBuffers.TryGetValue(entry, out string buffer))
+                    {
+                        buffer = entry.count.ToString();
+                    }
+                    Widgets.TextFieldNumeric<int>(countRect, ref entry.count, ref buffer, 1f, 9999f);
+                    countBuffers[entry] = buffer;
                 }
 
                 if (Widgets.ButtonImage(new Rect(row.xMax - 26f, row.y + 5f, 20f, 20f), TexButton.Delete))
@@ -192,6 +222,7 @@ namespace CombatLoadouts
                 "CombatLoadouts_DeleteLoadoutConfirm".Translate(pawn.LabelShort),
                 () =>
                 {
+                    CECompat.RestoreOnUnequip(pawn, loadout);
                     component.RemoveLoadout(pawn);
                     Close();
                 },
@@ -298,7 +329,10 @@ namespace CombatLoadouts
                     "CombatLoadouts_AddHint".Translate());
             }
 
-            Rect searchRect = new Rect(inner.x, inner.y + 41f, inner.width, 26f);
+            Rect tabsRect = new Rect(inner.x, inner.y + 41f, inner.width, 22f);
+            DrawItemFilterTabs(tabsRect);
+
+            Rect searchRect = new Rect(inner.x, inner.y + 67f, inner.width, 26f);
             search.OnGUI(searchRect, RebuildRows);
 
             Rect listRect = new Rect(inner.x, searchRect.yMax + 6f, inner.width, inner.yMax - searchRect.yMax - 6f);
@@ -381,11 +415,89 @@ namespace CombatLoadouts
             Widgets.EndScrollView();
         }
 
+        private void DrawItemFilterTabs(Rect rect)
+        {
+            int count = CECompat.IsActive ? 4 : 3;
+            float width = (rect.width - (count - 1) * 4f) / count;
+            for (int i = 0; i < count; i++)
+            {
+                ItemFilter filter;
+                string label;
+                switch (i)
+                {
+                    case 0:
+                        filter = ItemFilter.All;
+                        label = "CombatLoadouts_TabAll".Translate();
+                        break;
+                    case 1:
+                        filter = ItemFilter.Apparel;
+                        label = "CombatLoadouts_TabApparel".Translate();
+                        break;
+                    case 2:
+                        filter = ItemFilter.Weapons;
+                        label = "CombatLoadouts_TabWeapons".Translate();
+                        break;
+                    default:
+                        filter = ItemFilter.Ammo;
+                        label = "CombatLoadouts_TabAmmo".Translate();
+                        break;
+                }
+
+                Rect tabRect = new Rect(rect.x + i * (width + 4f), rect.y, width, rect.height);
+                if (Widgets.ButtonText(tabRect, label))
+                {
+                    if (itemFilter != filter)
+                    {
+                        itemFilter = filter;
+                        RebuildRows();
+                    }
+                }
+                if (itemFilter == filter)
+                {
+                    Widgets.DrawBox(tabRect, 2);
+                }
+            }
+
+            if (!CECompat.IsActive && itemFilter == ItemFilter.Ammo)
+            {
+                itemFilter = ItemFilter.All;
+                RebuildRows();
+            }
+        }
+
+        private ThingDef GetAmmoWeaponDef(PawnLoadout loadout)
+        {
+            if (loadout?.entries != null)
+            {
+                for (int i = 0; i < loadout.entries.Count; i++)
+                {
+                    LoadoutEntry entry = loadout.entries[i];
+                    if (entry?.def != null && entry.slot == LoadoutSlot.Weapon
+                        && !CECompat.IsThrowableWeaponDef(entry.def))
+                    {
+                        return entry.def;
+                    }
+                }
+            }
+            ThingWithComps primary = pawn?.equipment?.Primary;
+            return primary != null && !CECompat.IsThrowableWeaponDef(primary.def) ? primary.def : null;
+        }
+
         private string StatusText(ItemRow row)
         {
             LoadoutEntry entry = GameComponent_CombatLoadouts.Instance?.GetLoadout(pawn)?.Find(row.def);
             if (entry != null)
             {
+                if (entry.slot == LoadoutSlot.Ammo)
+                {
+                    return "CombatLoadouts_StatusAmmo".Translate(
+                        LoadoutResolver.CountInInventory(pawn, entry.def), Math.Max(1, entry.count));
+                }
+                if (entry.slot == LoadoutSlot.Weapon && CECompat.IsThrowableWeaponDef(entry.def))
+                {
+                    return "CombatLoadouts_StatusThrowable".Translate(
+                        LoadoutResolver.CountOnPawn(pawn, entry.def), Math.Max(1, entry.count));
+                }
                 return LoadoutResolver.IsSatisfied(pawn, entry)
                     ? (entry.slot == LoadoutSlot.Apparel
                         ? "CombatLoadouts_StatusWorn".Translate()
@@ -398,7 +510,22 @@ namespace CombatLoadouts
         private void ToggleEntry(PawnLoadout loadout, ItemRow row)
         {
             bool added = loadout.Toggle(row.def, row.slot, pawn);
-            if (!added)
+            if (added)
+            {
+                LoadoutEntry entry = loadout.Find(row.def);
+                if (entry != null)
+                {
+                    if (row.slot == LoadoutSlot.Ammo)
+                    {
+                        entry.count = Math.Max(1, CECompat.DefaultAmmoCount(pawn, loadout));
+                    }
+                    else if (row.slot == LoadoutSlot.Weapon && CECompat.IsThrowableWeaponDef(row.def))
+                    {
+                        entry.count = 1;
+                    }
+                }
+            }
+            else
             {
                 // Removing an entry should not leave forced apparel behind on the pawn.
                 List<Apparel> worn = pawn.apparel?.WornApparel;
@@ -425,27 +552,88 @@ namespace CombatLoadouts
                 return;
             }
 
-            // Count every spawned instance of each apparel/weapon def on the map.
+            // Count every spawned instance of each apparel/weapon/ammo def on the map.
             // Spawned items plus the contents of player-owned deep containers.
             Dictionary<ThingDef, List<Thing>> candidates = LoadoutResolver.GatherCandidates(pawn);
+
+            HashSet<ThingDef> allowedAmmo = null;
+            if (CECompat.IsActive && itemFilter == ItemFilter.Ammo)
+            {
+                ThingDef weaponDef = GetAmmoWeaponDef(GameComponent_CombatLoadouts.Instance?.GetLoadout(pawn));
+                if (weaponDef != null)
+                {
+                    List<ThingDef> ammoSet = CECompat.GetAmmoDefs(weaponDef);
+                    if (ammoSet.Count > 0)
+                    {
+                        allowedAmmo = new HashSet<ThingDef>(ammoSet);
+                    }
+                }
+            }
 
             foreach (KeyValuePair<ThingDef, List<Thing>> pair in candidates)
             {
                 ThingDef def = pair.Key;
+                LoadoutSlot slot;
+                if (def.IsApparel)
+                {
+                    slot = LoadoutSlot.Apparel;
+                }
+                else if (def.IsWeapon)
+                {
+                    // Includes CE throwable weapons (grenades, javelins).
+                    slot = LoadoutSlot.Weapon;
+                }
+                else if (CECompat.IsAmmoDef(def))
+                {
+                    slot = LoadoutSlot.Ammo;
+                }
+                else
+                {
+                    slot = LoadoutSlot.Weapon;
+                }
+
+                if (slot == LoadoutSlot.Ammo && !CECompat.IsActive)
+                {
+                    continue;
+                }
+                if (itemFilter == ItemFilter.Apparel && slot != LoadoutSlot.Apparel)
+                {
+                    continue;
+                }
+                if (itemFilter == ItemFilter.Weapons && slot != LoadoutSlot.Weapon)
+                {
+                    continue;
+                }
+                if (itemFilter == ItemFilter.Ammo && slot != LoadoutSlot.Ammo)
+                {
+                    continue;
+                }
+                if (slot == LoadoutSlot.Ammo && allowedAmmo != null && !allowedAmmo.Contains(def))
+                {
+                    continue;
+                }
                 if (!search.filter.Matches(def.label))
                 {
                     continue;
                 }
 
-                LoadoutSlot slot = def.IsApparel ? LoadoutSlot.Apparel : LoadoutSlot.Weapon;
                 Thing best = LoadoutResolver.FindBest(pawn, def, slot, pair.Value, out string reason);
+                int count = 0;
+                for (int k = 0; k < pair.Value.Count; k++)
+                {
+                    Thing thing = pair.Value[k];
+                    if (thing != null)
+                    {
+                        count += thing.stackCount;
+                    }
+                }
                 rows.Add(new ItemRow
                 {
                     def = def,
                     thing = best,
                     slot = slot,
                     reason = reason,
-                    count = pair.Value.Count
+                    count = count
                 });
             }
 
