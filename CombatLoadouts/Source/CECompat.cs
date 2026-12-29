@@ -25,6 +25,7 @@ namespace CombatLoadouts
         private static Type utilityLoadoutsType;
         private static Type ammoPropsType;
         private static Type ammoDefType;
+        private static Type ammoUserType;
 
         private static ConstructorInfo loadoutCtor;
         private static ConstructorInfo loadoutSlotCtor;
@@ -46,6 +47,8 @@ namespace CombatLoadouts
         private static FieldInfo ammoSetField;
         private static FieldInfo ammoTypesField;
         private static FieldInfo ammoField;
+        private static PropertyInfo currentAmmoProp;
+        private static PropertyInfo curMagCountProp;
 
         public static bool IsActive
         {
@@ -89,13 +92,14 @@ namespace CombatLoadouts
                 utilityLoadoutsType = ceAssembly.GetType("CombatExtended.Utility_Loadouts");
                 ammoPropsType = ceAssembly.GetType("CombatExtended.CompProperties_AmmoUser");
                 ammoDefType = ceAssembly.GetType("CombatExtended.AmmoDef");
+                ammoUserType = ceAssembly.GetType("CombatExtended.CompAmmoUser");
 
                 Type ammoSetType = ceAssembly.GetType("CombatExtended.AmmoSetDef");
                 Type ammoLinkType = ceAssembly.GetType("CombatExtended.AmmoLink");
 
                 if (loadoutType == null || loadoutSlotType == null || loadoutManagerType == null
                     || utilityLoadoutsType == null || ammoPropsType == null || ammoDefType == null
-                    || ammoSetType == null || ammoLinkType == null)
+                    || ammoUserType == null || ammoSetType == null || ammoLinkType == null)
                 {
                     return;
                 }
@@ -121,12 +125,15 @@ namespace CombatLoadouts
                 ammoSetField = ammoPropsType.GetField("ammoSet");
                 ammoTypesField = ammoSetType.GetField("ammoTypes");
                 ammoField = ammoLinkType.GetField("ammo");
+                currentAmmoProp = ammoUserType.GetProperty("CurrentAmmo");
+                curMagCountProp = ammoUserType.GetProperty("CurMagCount");
 
                 if (loadoutCtor == null || loadoutSlotCtor == null || addSlotMethod == null || uniqueIdProp == null
                     || adHocField == null || adHocMagsField == null || dropUndefinedField == null || canBeDeletedField == null
                     || addLoadoutMethod == null || removeLoadoutMethod == null || getLoadoutByIdMethod == null
                     || defaultLoadoutProp == null || getLoadoutMethod == null || setLoadoutMethod == null
-                    || magazineSizeField == null || ammoSetField == null || ammoTypesField == null || ammoField == null)
+                    || magazineSizeField == null || ammoSetField == null || ammoTypesField == null || ammoField == null
+                    || currentAmmoProp == null || curMagCountProp == null)
                 {
                     Log.Warning("[Combat Loadouts] Combat Extended detected but its bridge API could not be resolved; CE features disabled.");
                     return;
@@ -409,6 +416,7 @@ namespace CombatLoadouts
             canBeDeletedField.SetValue(ceLoadout, true);
 
             bool anySlot = false;
+            HashSet<ThingDef> bonusAmmo = new HashSet<ThingDef>();
             for (int i = 0; i < loadout.entries.Count; i++)
             {
                 LoadoutEntry entry = loadout.entries[i];
@@ -424,12 +432,66 @@ namespace CombatLoadouts
                 }
                 else if (entry.slot == LoadoutSlot.Ammo)
                 {
-                    object slot = loadoutSlotCtor.Invoke(new object[] { entry.def, Math.Max(1, entry.count) });
+                    int count = Math.Max(1, entry.count);
+                    if (bonusAmmo.Add(entry.def))
+                    {
+                        count += GetLoadedMagazineBonus(pawn, entry.def);
+                    }
+                    object slot = loadoutSlotCtor.Invoke(new object[] { entry.def, count });
                     addSlotMethod.Invoke(ceLoadout, new[] { slot });
                     anySlot = true;
                 }
             }
             return anySlot ? ceLoadout : null;
+        }
+
+        /// <summary>
+        /// CE's hold tracker counts rounds loaded in the equipped weapon toward loadout slot counts.
+        /// Add the magazine capacity of the currently loaded ammo type so CE leaves the requested
+        /// carried rounds in the inventory instead of treating loaded rounds as part of them.
+        /// </summary>
+        private static int GetLoadedMagazineBonus(Pawn pawn, ThingDef ammoDef)
+        {
+            ThingWithComps primary = pawn?.equipment?.Primary;
+            if (primary == null || ammoDef == null)
+            {
+                return 0;
+            }
+            ThingComp ammoUser = null;
+            List<ThingComp> comps = primary.AllComps;
+            if (comps != null)
+            {
+                for (int i = 0; i < comps.Count; i++)
+                {
+                    if (comps[i] != null && ammoUserType.IsInstanceOfType(comps[i]))
+                    {
+                        ammoUser = comps[i];
+                        break;
+                    }
+                }
+            }
+            if (ammoUser == null)
+            {
+                return 0;
+            }
+            try
+            {
+                if (!ReferenceEquals(currentAmmoProp.GetValue(ammoUser), ammoDef))
+                {
+                    return 0;
+                }
+                int loaded = (int)curMagCountProp.GetValue(ammoUser);
+                if (loaded <= 0)
+                {
+                    return 0;
+                }
+                int mag = GetMagazineSize(primary.def);
+                return mag > 0 ? mag : loaded;
+            }
+            catch
+            {
+                return 0;
+            }
         }
 
         private static int GetId(object ceLoadout)
